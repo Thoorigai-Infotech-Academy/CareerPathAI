@@ -1,0 +1,147 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: radial-gradient(circle at top right, #182338 0%, #0b101b 55%, #070a12 100%);
+  color: #f8fafc;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+@property --login-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes login-border-spin {
+  to {
+    --login-border-angle: 360deg;
+  }
+}
+
+.ai-card {
+  background: rgba(17, 27, 47, 0.78);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(129, 140, 248, 0.28);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.login-card {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(rgba(8, 24, 27, 0.8), rgba(8, 24, 27, 0.8)) padding-box,
+    conic-gradient(
+      from var(--login-border-angle),
+      rgba(92, 135, 142, 0.3),
+      rgba(192, 210, 215, 0.85),
+      rgba(92, 135, 142, 0.38),
+      rgba(29, 60, 64, 0.28),
+      rgba(92, 135, 142, 0.3),
+      rgba(192, 210, 215, 0.62),
+      rgba(92, 135, 142, 0.3)
+    ) border-box;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4), 0 0 28px rgba(92, 135, 142, 0.12);
+  animation: login-border-spin 8s linear infinite;
+}
+
+.login-card.ai-card:hover {
+  border-color: transparent;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4), 0 0 32px rgba(92, 135, 142, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-card {
+    animation: none;
+  }
+}
+
+.ai-card:hover {
+  border-color: rgba(103, 232, 249, 0.5);
+  box-shadow: 0 12px 34px rgba(103, 232, 249, 0.12);
+}
+
+.login-google-button {
+  background: rgba(21, 44, 48, 0.84);
+  border: 1px solid rgba(139, 171, 176, 0.58);
+  box-shadow: 0 0 18px rgba(29, 60, 64, 0.28);
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.login-google-button:hover:not(:disabled) {
+  background: rgba(35, 62, 66, 0.94);
+  border-color: rgba(192, 210, 215, 0.72);
+  box-shadow: 0 0 22px rgba(92, 135, 142, 0.24);
+}
+
+.login-google-button:focus-visible {
+  outline: 2px solid #c0d2d7;
+  outline-offset: 3px;
+}
+
+.ai-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(168, 181, 199, 0.32);
+  background: rgba(17, 27, 47, 0.95);
+  color: #f8fafc;
+  font-size: 14px;
+  outline: none;
+}
+
+.ai-input:focus {
+  border-color: #67e8f9;
+  box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18);
+}
+
+.ai-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: linear-gradient(135deg, #4f46e5 0%, #0e7490 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.ai-btn-primary:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.ai-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  background: rgba(35, 48, 69, 0.9);
+  color: #e7edf5;
+  border: 1px solid rgba(168, 181, 199, 0.32);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-btn-secondary:hover {
+  border-color: #67e8f9;
+  color: #67e8f9;
+}
