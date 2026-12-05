@@ -1,13 +1,13 @@
 import re
 from pathlib import Path
-import fitz
+import pymupdf
 from docx import Document
 
 
 def extract_text_from_pdf(file_path: str):
     text = ""
 
-    pdf = fitz.open(file_path)
+    pdf = pymupdf.open(file_path)
 
     for page in pdf:
         text += page.get_text()

@@ -1,7 +1,7 @@
 
 import os
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
@@ -10,7 +10,10 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User
-from schemas import GoogleAuthRequest, UserCreate, UserResponse
+from schemas import GoogleAuthRequest, UserResponse
+from security import create_access_token
+
+IS_PRODUCTION = os.getenv("VERCEL") == "1" or os.getenv("ENVIRONMENT") == "production"
 
 
 router = APIRouter(
@@ -19,42 +22,11 @@ router = APIRouter(
 )
 
 
-@router.post("/register", response_model=UserResponse)
-def register_user(
-    user_data: UserCreate,
-    db: Session = Depends(get_db)
-):
-
-    # Check whether email already exists
-    existing_user = db.query(User).filter(
-        User.email == user_data.email
-    ).first()
-
-    if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered"
-        )
-
-    # Create new user
-    new_user = User(
-        full_name=user_data.full_name,
-        email=user_data.email,
-        location=user_data.location
-    )
-
-    # Save user into database
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-
-    return new_user
-
-
-@router.post("/google", response_model=UserResponse)
+@router.post("/google")
 def google_sign_in(
     auth_data: GoogleAuthRequest,
-    db: Session = Depends(get_db)
+    response: Response,
+    db: Session = Depends(get_db),
 ):
     client_id = os.getenv("GOOGLE_CLIENT_ID")
     if not client_id:
@@ -96,4 +68,25 @@ def google_sign_in(
         db.commit()
         db.refresh(user)
 
-    return user
+    response.set_cookie(
+        key="careerpath_session",
+        value=create_access_token(user.id),
+        max_age=8 * 60 * 60,
+        httponly=True,
+        secure=IS_PRODUCTION,
+        samesite="none" if IS_PRODUCTION else "lax",
+        path="/",
+    )
+    return {"user": UserResponse.model_validate(user).model_dump()}
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(
+        key="careerpath_session",
+        httponly=True,
+        secure=IS_PRODUCTION,
+        samesite="none" if IS_PRODUCTION else "lax",
+        path="/",
+    )
+    return {"message": "Signed out"}

@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileUp, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
 import { careerApi } from '../services/api';
+import { supabaseStorage, SUPABASE_STORAGE_BUCKET } from '../services/supabase';
 
 export default function ResumeUpload() {
   const navigate = useNavigate();
   const [file, setFile] = useState(null);
   const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState('');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -15,6 +17,7 @@ export default function ResumeUpload() {
     setError('');
     setSuccess(false);
     setProgress(0);
+    setStatusText('');
     const selected = e.target.files?.[0];
     if (!selected) return;
 
@@ -23,9 +26,9 @@ export default function ResumeUpload() {
       setError('Invalid file format. Please upload a PDF (.pdf) or Word (.docx) resume.');
       return;
     }
-    if (selected.size > 5 * 1024 * 1024) {
+    if (selected.size > 10 * 1024 * 1024) {
       setFile(null);
-      setError('File size exceeds 5 MB limit.');
+      setError('File size exceeds 10 MB limit.');
       return;
     }
     setFile(selected);
@@ -37,22 +40,65 @@ export default function ResumeUpload() {
       setError('Please select a PDF or DOCX resume file first.');
       return;
     }
+    if (import.meta.env.PROD && !supabaseStorage) {
+      setError('Production resume uploads require the Supabase public URL and publishable key.');
+      return;
+    }
     setUploading(true);
     setError('');
-    setProgress(35);
-
-    const formData = new FormData();
-    formData.append('file', file);
+    setProgress(25);
+    setStatusText(supabaseStorage ? 'Preparing secure upload...' : 'Uploading resume to server...');
 
     try {
-      setProgress(70);
-      await careerApi.uploadResume(formData);
-      setProgress(100);
-      setSuccess(true);
-    } catch {
+      let uploadRes;
+      if (supabaseStorage) {
+        const intentRes = await careerApi.createResumeUploadUrl({
+          filename: file.name,
+          size: file.size,
+        });
+        const { path, token } = intentRes.data;
+        const contentType = file.type || (file.name.toLowerCase().endsWith('.pdf')
+          ? 'application/pdf'
+          : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        const { error: storageError } = await supabaseStorage.storage
+          .from(intentRes.data.bucket || SUPABASE_STORAGE_BUCKET)
+          .uploadToSignedUrl(path, token, file, { contentType, upsert: false });
+        if (storageError) throw new Error(storageError.message);
+
+        setProgress(45);
+        setStatusText('Verifying private storage upload...');
+        uploadRes = await careerApi.completeResumeUpload({
+          path,
+          filename: file.name,
+          size: file.size,
+        });
+      } else {
+        const formData = new FormData();
+        formData.append('file', file);
+        uploadRes = await careerApi.uploadResume(formData);
+      }
+
+      const resumeId = uploadRes.data.resume_id;
+      localStorage.setItem('careerpath_resume_id', resumeId);
       localStorage.setItem('careerpath_uploaded_file', file.name);
+
+      // 2. Parse resume & save extracted skills
+      setProgress(65);
+      setStatusText('Extracting skills and sections...');
+      const analyzeRes = await careerApi.analyzeResume(resumeId);
+      localStorage.setItem('careerpath_resume_analysis', JSON.stringify(analyzeRes.data.analysis));
+
+      setProgress(90);
+      setStatusText('Saving skills to your profile...');
+      await careerApi.saveResumeSkills(resumeId);
+
       setProgress(100);
+      setStatusText('Completed!');
       setSuccess(true);
+    } catch (err) {
+      const detail = err.response?.data?.detail || 'Failed to upload or parse resume. Check backend server.';
+      setError(typeof detail === 'string' ? detail : JSON.stringify(detail));
+      setProgress(0);
     } finally {
       setUploading(false);
     }
@@ -85,7 +131,7 @@ export default function ResumeUpload() {
             Click to select your resume (PDF or DOCX)
           </span>
           <span style={{ fontSize: '13px', color: '#b0bdcf', marginTop: '4px' }}>
-            Maximum file size: 5 MB
+            Maximum file size: 10 MB
           </span>
           <input type="file" accept=".pdf,.docx" onChange={handleFileChange} style={{ display: 'none' }} />
         </label>
@@ -101,7 +147,9 @@ export default function ResumeUpload() {
 
         {uploading && (
           <div style={{ marginTop: '16px' }}>
-            <div style={{ fontSize: '13px', color: '#b0bdcf', marginBottom: '6px' }}>Uploading & parsing... {progress}%</div>
+            <div style={{ fontSize: '13px', color: '#b0bdcf', marginBottom: '6px' }}>
+              {statusText || 'Uploading & parsing...'} {progress}%
+            </div>
             <div style={{ width: '100%', height: '8px', background: '#1e293b', borderRadius: '999px', overflow: 'hidden' }}>
               <div style={{ width: `${progress}%`, height: '100%', background: 'linear-gradient(90deg, #6366f1, #67e8f9)', transition: 'width 0.3s' }} />
             </div>
@@ -117,7 +165,7 @@ export default function ResumeUpload() {
         {success && (
           <div style={{ marginTop: '16px', padding: '14px', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', color: '#6ee7b7', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600' }}>
-              <CheckCircle2 size={18} /> Resume parsed successfully!
+              <CheckCircle2 size={18} /> Resume uploaded & parsed successfully!
             </span>
             <button type="button" onClick={() => navigate('/analysis')} className="ai-btn-primary">
               View Resume Analysis →

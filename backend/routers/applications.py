@@ -9,6 +9,7 @@ from schemas import (
     ApplicationStatusUpdate,
     ApplicationResponse
 )
+from security import get_current_user, require_owner
 
 router = APIRouter(
     prefix="/api/applications",
@@ -25,8 +26,10 @@ def save_application(
     user_id: int,
     job_id: int,
     application_data: ApplicationCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    require_owner(user_id, current_user)
 
     user = db.query(User).filter(
         User.id == user_id
@@ -80,8 +83,10 @@ def save_application(
 )
 def get_user_applications(
     user_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    require_owner(user_id, current_user)
 
     user = db.query(User).filter(
         User.id == user_id
@@ -108,11 +113,13 @@ def get_user_applications(
 def update_application_status(
     application_id: int,
     status_data: ApplicationStatusUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
 
     application = db.query(Application).filter(
-        Application.id == application_id
+        Application.id == application_id,
+        Application.user_id == current_user.id,
     ).first()
 
     if not application:

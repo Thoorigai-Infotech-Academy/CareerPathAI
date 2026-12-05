@@ -2,10 +2,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pathlib import Path
+import tempfile
 
 from database import get_db
-from models import Resume
+from models import Resume, User
 from career_ai import ResumeAIEngine
+from security import get_current_user
+from storage import download_object
 
 router = APIRouter(
     prefix="/api/ai-resume",
@@ -17,12 +20,14 @@ router = APIRouter(
 def analyze_resume_with_ai(
     resume_id: int,
     target_role: str = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
 
     # Find resume in database
     resume = db.query(Resume).filter(
-        Resume.id == resume_id
+        Resume.id == resume_id,
+        Resume.user_id == current_user.id,
     ).first()
 
     if not resume:
@@ -31,24 +36,15 @@ def analyze_resume_with_ai(
             detail="Resume not found"
         )
 
-    # Check uploaded file
-    file_path = Path(resume.file_path)
-
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="Resume file not found"
-        )
-
     try:
-        # Initialize Gemini AI
-        engine = ResumeAIEngine()
-
-        # Run Member 3's AI pipeline
-        result = engine.run_pipeline(
-            file_path=file_path,
-            target_role=target_role
-        )
+        with tempfile.TemporaryDirectory() as working_dir:
+            file_path = Path(working_dir) / (resume.stored_filename or "resume.pdf")
+            file_path.write_bytes(download_object(resume.file_path or resume.stored_filename))
+            engine = ResumeAIEngine()
+            result = engine.run_pipeline(
+                file_path=file_path,
+                target_role=target_role
+            )
 
         # Convert Pydantic results into JSON
         ai_result = {
@@ -82,23 +78,21 @@ def analyze_resume_with_ai(
             "ai_analysis": ai_result
         }
 
-    except Exception as error:
+    except Exception:
         db.rollback()
-
-        raise HTTPException(
-            status_code=500,
-            detail=f"AI resume analysis failed: {str(error)}"
-        )
+        raise HTTPException(status_code=500, detail="AI resume analysis failed.") from None
 
 
 @router.get("/{resume_id}/analysis")
 def get_ai_resume_analysis(
     resume_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
 
     resume = db.query(Resume).filter(
-        Resume.id == resume_id
+        Resume.id == resume_id,
+        Resume.user_id == current_user.id,
     ).first()
 
     if not resume:

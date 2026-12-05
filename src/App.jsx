@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/login';
 import Layout from './components/Layout';
@@ -10,10 +10,21 @@ import Profile from './pages/Profile';
 import Improve from './pages/Improve';
 import Learning from './pages/Learning';
 import Applications from './pages/Applications';
+import { careerApi } from './services/api';
+
+function ProtectedPage({ children, user, onLogout }) {
+  if (!user) return <Navigate to="/login" replace />;
+  return (
+    <Layout user={user} onLogout={onLogout}>
+      {children}
+    </Layout>
+  );
+}
 
 export default function App() {
   const [user, setUser] = useState(() => {
     try {
+      if (!localStorage.getItem('careerpath_session_active')) return null;
       const saved = localStorage.getItem('careerpath_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
@@ -21,14 +32,19 @@ export default function App() {
     }
   });
 
-  const ProtectedPage = ({ children }) => {
-    if (!user) return <Navigate to="/login" replace />;
-    return (
-      <Layout user={user} onLogout={() => setUser(null)}>
-        {children}
-      </Layout>
-    );
+  const handleLogout = () => {
+    careerApi.logout().catch(() => null).finally(() => {
+      localStorage.removeItem('careerpath_session_active');
+      localStorage.removeItem('careerpath_user');
+      setUser(null);
+    });
   };
+
+  useEffect(() => {
+    const handleUnauthorized = () => setUser(null);
+    window.addEventListener('careerpath:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('careerpath:unauthorized', handleUnauthorized);
+  }, []);
 
   return (
     <BrowserRouter>
@@ -37,14 +53,14 @@ export default function App() {
           path="/login"
           element={user ? <Navigate to="/dashboard" replace /> : <Login onLogin={setUser} />}
         />
-        <Route path="/dashboard" element={<ProtectedPage><Dashboard user={user} /></ProtectedPage>} />
-        <Route path="/resume" element={<ProtectedPage><ResumeUpload /></ProtectedPage>} />
-        <Route path="/analysis" element={<ProtectedPage><Analysis /></ProtectedPage>} />
-        <Route path="/jobs" element={<ProtectedPage><Jobs /></ProtectedPage>} />
-        <Route path="/profile" element={<ProtectedPage><Profile user={user} /></ProtectedPage>} />
-        <Route path="/improve" element={<ProtectedPage><Improve /></ProtectedPage>} />
-        <Route path="/learning" element={<ProtectedPage><Learning /></ProtectedPage>} />
-        <Route path="/applications" element={<ProtectedPage><Applications /></ProtectedPage>} />
+        <Route path="/dashboard" element={<ProtectedPage user={user} onLogout={handleLogout}><Dashboard user={user} /></ProtectedPage>} />
+        <Route path="/resume" element={<ProtectedPage user={user} onLogout={handleLogout}><ResumeUpload /></ProtectedPage>} />
+        <Route path="/analysis" element={<ProtectedPage user={user} onLogout={handleLogout}><Analysis /></ProtectedPage>} />
+        <Route path="/jobs" element={<ProtectedPage user={user} onLogout={handleLogout}><Jobs /></ProtectedPage>} />
+        <Route path="/profile" element={<ProtectedPage user={user} onLogout={handleLogout}><Profile user={user} /></ProtectedPage>} />
+        <Route path="/improve" element={<ProtectedPage user={user} onLogout={handleLogout}><Improve /></ProtectedPage>} />
+        <Route path="/learning" element={<ProtectedPage user={user} onLogout={handleLogout}><Learning /></ProtectedPage>} />
+        <Route path="/applications" element={<ProtectedPage user={user} onLogout={handleLogout}><Applications /></ProtectedPage>} />
         <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
       </Routes>
     </BrowserRouter>

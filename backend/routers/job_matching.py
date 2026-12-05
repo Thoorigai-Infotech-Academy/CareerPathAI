@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User, Job
+from security import get_current_user, require_owner
 
 router = APIRouter(
     prefix="/api/matching",
@@ -15,8 +16,10 @@ router = APIRouter(
 def match_user_with_job(
     user_id: int,
     job_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    require_owner(user_id, current_user)
 
     # Find user
     user = db.query(User).filter(User.id == user_id).first()

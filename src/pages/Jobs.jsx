@@ -1,35 +1,108 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Briefcase, MapPin, ExternalLink, BookmarkPlus, CheckCircle2 } from 'lucide-react';
 import { careerApi, sampleData } from '../services/api';
 
 export default function Jobs() {
-  const [jobs] = useState(sampleData.jobs);
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [modeFilter, setModeFilter] = useState('All');
   const [savedIds, setSavedIds] = useState([]);
 
+  useEffect(() => {
+    const fetchJobsAndMatches = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const { data: jobList } = await careerApi.getJobs();
+
+        if (!jobList || jobList.length === 0) {
+          setJobs(sampleData.jobs);
+          setLoading(false);
+          return;
+        }
+
+        // Fetch real skill match score for each job from /api/matching/1/{job_id}
+        const enrichedJobs = await Promise.all(
+          jobList.map(async (job) => {
+            try {
+              const { data: match } = await careerApi.matchJob(1, job.id);
+              const matched = match.matching_skills || [];
+              const missing = match.missing_skills || [];
+              const totalReq = matched.length + missing.length;
+
+              return {
+                id: job.id,
+                title: job.title,
+                company: job.company,
+                location: job.location || 'Remote / India',
+                workMode: job.job_type || 'Full-time',
+                source: 'CareerPath Live DB',
+                date: job.created_at ? job.created_at.slice(0, 10) : '2026-12',
+                applyUrl: job.source_url || '#',
+                matchScore: Math.round(match.match_percentage || 0),
+                matchedSkills: matched,
+                missingSkills: missing,
+                reasons: [
+                  totalReq > 0
+                    ? `Matches ${matched.length} of ${totalReq} required skills`
+                    : 'No specific skill requirements listed yet',
+                  job.description ? job.description.slice(0, 90) + (job.description.length > 90 ? '...' : '') : 'Verified job listing',
+                ],
+              };
+            } catch {
+              return {
+                id: job.id,
+                title: job.title,
+                company: job.company,
+                location: job.location || 'India',
+                workMode: job.job_type || 'Full-time',
+                source: 'CareerPath Live DB',
+                date: '2026-12',
+                applyUrl: job.source_url || '#',
+                matchScore: 0,
+                matchedSkills: [],
+                missingSkills: [],
+                reasons: [job.description || 'Match score unavailable'],
+              };
+            }
+          })
+        );
+
+        // Sort highest match score first
+        enrichedJobs.sort((a, b) => b.matchScore - a.matchScore);
+        setJobs(enrichedJobs);
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Failed to load jobs from backend.');
+        setJobs(sampleData.jobs);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchJobsAndMatches();
+  }, []);
+
   const filteredJobs = jobs.filter((job) => {
     const matchesRole = job.title.toLowerCase().includes(roleFilter.toLowerCase());
     const matchesLoc = job.location.toLowerCase().includes(locationFilter.toLowerCase());
-    const matchesMode = modeFilter === 'All' || job.workMode === modeFilter;
+    const matchesMode = modeFilter === 'All' || job.workMode.toLowerCase() === modeFilter.toLowerCase();
     return matchesRole && matchesLoc && matchesMode;
   });
 
   const handleSaveJob = async (job) => {
     if (savedIds.includes(job.id)) return;
     try {
-      await careerApi.saveApplication({
-        jobId: job.id,
-        jobTitle: job.title,
-        company: job.company,
-        applyUrl: job.applyUrl,
-        status: 'Saved',
-      });
-    } catch {
-      // Save locally when backend is offline
+      if (typeof job.id !== 'number') {
+        throw new Error('This sample listing cannot be saved until it is available in the job database.');
+      }
+      await careerApi.saveApplication(job.id, '');
+      setSavedIds([...savedIds, job.id]);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not save job application.');
     }
-    setSavedIds([...savedIds, job.id]);
   };
 
   return (
@@ -38,8 +111,16 @@ export default function Jobs() {
         Job Discovery & Match Scores
       </h1>
       <p style={{ color: '#b0bdcf', marginBottom: '20px', fontSize: '14px' }}>
-        Explore permitted job listings ranked by skill overlap, transparent score breakdowns, and match reasons.
+        {loading
+          ? 'Fetching jobs and calculating skill match scores...'
+          : 'Explore job listings ranked by real skill overlap, transparent score breakdowns, and match reasons.'}
       </p>
+
+      {error && (
+        <div style={{ marginBottom: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '13px' }}>
+          {error}
+        </div>
+      )}
 
       {/* Filters */}
       <div
@@ -75,6 +156,7 @@ export default function Jobs() {
           <option value="On-site">On-site</option>
           <option value="Hybrid">Hybrid</option>
           <option value="Remote">Remote</option>
+          <option value="Full-time">Full-time</option>
         </select>
       </div>
 
@@ -117,16 +199,18 @@ export default function Jobs() {
               {/* Match Breakdown & Reasons */}
               <div style={{ background: 'rgba(9, 13, 22, 0.65)', border: '1px solid rgba(148, 163, 184, 0.14)', borderRadius: '12px', padding: '14px', marginBottom: '16px', fontSize: '13px' }}>
                 <div style={{ marginBottom: '6px', color: '#cbd5e1' }}>
-                  <strong style={{ color: '#6ee7b7' }}>Matched Skills:</strong> {job.matchedSkills.join(', ')}
+                  <strong style={{ color: '#6ee7b7' }}>Matched Skills:</strong>{' '}
+                  {job.matchedSkills.length > 0 ? job.matchedSkills.join(', ') : 'None yet'}
                 </div>
                 <div style={{ marginBottom: '8px', color: '#cbd5e1' }}>
-                  <strong style={{ color: '#fca5a5' }}>Missing Skills:</strong> {job.missingSkills.join(', ')}
+                  <strong style={{ color: '#fca5a5' }}>Missing Skills:</strong>{' '}
+                  {job.missingSkills.length > 0 ? job.missingSkills.join(', ') : 'None'}
                 </div>
                 <div style={{ color: '#b0bdcf' }}>
                   <strong style={{ color: '#e2e8f0' }}>Why it matches:</strong>
                   <ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>
-                    {job.reasons.map((r) => (
-                      <li key={r} style={{ marginBottom: '3px' }}>{r}</li>
+                    {job.reasons.map((r, idx) => (
+                      <li key={idx} style={{ marginBottom: '3px' }}>{r}</li>
                     ))}
                   </ul>
                 </div>

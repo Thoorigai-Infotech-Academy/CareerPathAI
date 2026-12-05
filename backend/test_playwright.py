@@ -1,6 +1,17 @@
-from playwright.sync_api import sync_playwright
+import os
+
+import pytest
+
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("RUN_BROWSER_TESTS") != "1",
+    reason="Set RUN_BROWSER_TESTS=1 and start the local API to run browser smoke tests.",
+)
+
 
 def test_api_documentation():
+    from playwright.sync_api import sync_playwright
+
     with sync_playwright() as p:
 
         browser = p.chromium.launch(headless=True)
@@ -16,6 +27,3 @@ def test_api_documentation():
         print("Swagger documentation opened successfully!")
 
         browser.close()
-
-
-test_api_documentation()

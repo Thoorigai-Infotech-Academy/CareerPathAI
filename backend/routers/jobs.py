@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Job, Skill
+from models import Job, Skill, User
 from schemas import JobCreate, JobResponse, JobSkillCreate, SkillResponse
+from security import get_current_user
 
 router = APIRouter(
     prefix="/api/jobs",
@@ -16,7 +17,8 @@ router = APIRouter(
 @router.post("/", response_model=JobResponse)
 def create_job(
     job_data: JobCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     new_job = Job(
         title=job_data.title,
@@ -70,7 +72,8 @@ def get_jobs(
 def add_job_skill(
     job_id: int,
     skill_data: JobSkillCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     job = db.query(Job).filter(Job.id == job_id).first()
 

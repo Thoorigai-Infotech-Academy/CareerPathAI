@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Resume, Job
+from models import Resume, Job, User
+from security import get_current_user
 
 router = APIRouter(
     prefix="/api/resume-analysis",
@@ -15,11 +16,13 @@ router = APIRouter(
 def compare_resume_with_job(
     resume_id: int,
     job_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
 
     resume = db.query(Resume).filter(
-        Resume.id == resume_id
+        Resume.id == resume_id,
+        Resume.user_id == current_user.id,
     ).first()
 
     if not resume:

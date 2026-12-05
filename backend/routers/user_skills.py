@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import User, Skill
 from schemas import UserSkillCreate, SkillResponse
+from security import get_current_user, require_owner
 
 router = APIRouter(
     prefix="/api/users",
@@ -17,8 +18,10 @@ router = APIRouter(
 def add_user_skill(
     user_id: int,
     skill_data: UserSkillCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    require_owner(user_id, current_user)
     user = db.query(User).filter(
         User.id == user_id
     ).first()
@@ -63,8 +66,10 @@ def add_user_skill(
             response_model=list[SkillResponse])
 def get_user_skills(
     user_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    require_owner(user_id, current_user)
     user = db.query(User).filter(
         User.id == user_id
     ).first()

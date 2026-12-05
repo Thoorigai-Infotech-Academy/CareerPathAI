@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ExternalLink, Plus } from 'lucide-react';
 import { careerApi, sampleData } from '../services/api';
 
@@ -11,43 +11,127 @@ const STATUS_COLORS = {
   Closed: { bg: 'rgba(244, 114, 182, 0.16)', border: 'rgba(244, 114, 182, 0.35)', text: '#f9a8d4' },
 };
 
+const formatStatusLabel = (status = 'saved') => {
+  const s = status.toLowerCase();
+  return STATUS_OPTIONS.find((opt) => opt.toLowerCase() === s) || 'Saved';
+};
+
 export default function Applications() {
-  const [applications, setApplications] = useState(sampleData.applications);
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [company, setCompany] = useState('');
   const [applyUrl, setApplyUrl] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleStatusChange = (id, newStatus) => {
+  // Fetch saved applications + matching job details from backend
+  useEffect(() => {
+    const loadApplications = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const [appsRes, jobsRes] = await Promise.all([
+          careerApi.getUserApplications(1),
+          careerApi.getJobs(),
+        ]);
+
+        const jobsMap = new Map((jobsRes.data || []).map((j) => [j.id, j]));
+        const appList = appsRes.data || [];
+
+        if (appList.length === 0) {
+          setApplications(sampleData.applications);
+          setLoading(false);
+          return;
+        }
+
+        const mapped = appList.map((app) => {
+          const job = app.job || jobsMap.get(app.job_id) || {};
+          return {
+            id: app.id,
+            jobId: app.job_id,
+            jobTitle: job.title || `Job #${app.job_id}`,
+            company: job.company || 'Company',
+            applyUrl: job.source_url || 'https://example.com',
+            status: formatStatusLabel(app.status),
+            updatedAt: (app.updated_at || app.created_at || new Date().toISOString()).slice(0, 10),
+          };
+        });
+
+        setApplications(mapped);
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Failed to load applications.');
+        setApplications(sampleData.applications);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadApplications();
+  }, []);
+
+  const handleStatusChange = async (id, newStatus) => {
+    const previous = [...applications];
     setApplications(
       applications.map((app) =>
         app.id === id ? { ...app, status: newStatus, updatedAt: new Date().toISOString().slice(0, 10) } : app
       )
     );
+
+    if (typeof id === 'number') {
+      try {
+        await careerApi.updateApplicationStatus(id, newStatus.toLowerCase());
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Failed to update status on server.');
+        setApplications(previous);
+      }
+    }
   };
 
   const handleAddApplication = async (e) => {
     e.preventDefault();
     if (!jobTitle.trim() || !company.trim()) return;
 
-    const newRecord = {
-      id: `app-${Date.now()}`,
-      jobTitle: jobTitle.trim(),
-      company: company.trim(),
-      applyUrl: applyUrl.trim() || 'https://example.com',
-      status: 'Saved',
-      updatedAt: new Date().toISOString().slice(0, 10),
-    };
+    setSubmitting(true);
+    setError('');
 
     try {
-      await careerApi.saveApplication(newRecord);
-    } catch {
-      // Save locally when backend is offline
-    }
+      // 1. Create job record in backend first so it gets a valid job_id
+      const { data: createdJob } = await careerApi.createJob({
+        title: jobTitle.trim(),
+        company: company.trim(),
+        location: 'India',
+        job_type: 'Full-time',
+        description: `${jobTitle.trim()} at ${company.trim()}`,
+        source_url: applyUrl.trim() || 'https://example.com',
+      });
 
-    setApplications([newRecord, ...applications]);
-    setJobTitle('');
-    setCompany('');
-    setApplyUrl('');
+      // 2. Save job to user's application tracker
+      const { data: savedApp } = await careerApi.saveApplication(1, createdJob.id, '');
+
+      const newRecord = {
+        id: savedApp.id,
+        jobId: createdJob.id,
+        jobTitle: createdJob.title,
+        company: createdJob.company,
+        applyUrl: createdJob.source_url || 'https://example.com',
+        status: formatStatusLabel(savedApp.status),
+        updatedAt: new Date().toISOString().slice(0, 10),
+      };
+
+      setApplications((prev) =>
+        prev.filter((item) => typeof item.id === 'number').length === 0
+          ? [newRecord]
+          : [newRecord, ...prev]
+      );
+      setJobTitle('');
+      setCompany('');
+      setApplyUrl('');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not save application to backend.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -56,8 +140,16 @@ export default function Applications() {
         Application Tracker
       </h1>
       <p style={{ color: '#b0bdcf', marginBottom: '22px', fontSize: '14px' }}>
-        Track saved jobs, access official application links, and update status (Saved, Applied, Interview, Closed).
+        {loading
+          ? 'Loading tracked applications...'
+          : 'Track saved jobs, access official application links, and update status (Saved, Applied, Interview, Closed).'}
       </p>
+
+      {error && (
+        <div style={{ marginBottom: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '13px' }}>
+          {error}
+        </div>
+      )}
 
       <form
         onSubmit={handleAddApplication}
@@ -93,8 +185,8 @@ export default function Applications() {
           onChange={(e) => setApplyUrl(e.target.value)}
           className="ai-input"
         />
-        <button type="submit" className="ai-btn-primary">
-          <Plus size={16} /> Add Record
+        <button type="submit" disabled={submitting} className="ai-btn-primary">
+          <Plus size={16} /> {submitting ? 'Saving...' : 'Add Record'}
         </button>
       </form>
 

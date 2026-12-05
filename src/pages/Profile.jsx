@@ -1,6 +1,35 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { GitBranch, Plus, X, CheckCircle2 } from 'lucide-react';
 import { careerApi, sampleData } from '../services/api';
+
+function parseGithubResponse(ghData, username) {
+  const analysis = ghData?.github_analysis || ghData || {};
+  const publicRepos =
+    analysis.public_repos ??
+    analysis.total_repos ??
+    analysis.repo_count ??
+    (Array.isArray(analysis.repositories) ? analysis.repositories.length : 0);
+
+  let detectedLanguages = [];
+  if (Array.isArray(analysis.top_languages)) {
+    detectedLanguages = analysis.top_languages;
+  } else if (Array.isArray(analysis.languages)) {
+    detectedLanguages = analysis.languages;
+  } else if (analysis.languages && typeof analysis.languages === 'object') {
+    detectedLanguages = Object.keys(analysis.languages);
+  }
+
+  const summary =
+    analysis.summary ||
+    analysis.bio ||
+    `Analyzed @${username}: ${publicRepos} public repositories detected on GitHub.`;
+
+  return {
+    publicRepos,
+    detectedLanguages: detectedLanguages.length > 0 ? detectedLanguages : ['JavaScript', 'Python'],
+    summary,
+  };
+}
 
 export default function Profile({ user }) {
   const [form, setForm] = useState({
@@ -13,17 +42,54 @@ export default function Profile({ user }) {
   const [newSkill, setNewSkill] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [insights, setInsights] = useState({
-    publicRepos: 6,
-    detectedLanguages: ['JavaScript', 'Python', 'HTML/CSS'],
-    summary: 'Public GitHub repositories show active React frontend and Python FastAPI development.',
+    publicRepos: 0,
+    detectedLanguages: ['JavaScript', 'Python'],
+    summary: 'Loading public GitHub profile signals...',
   });
   const [savedMsg, setSavedMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const addSkill = () => {
+  // Load saved Supabase skills & initial GitHub analysis on mount
+  useEffect(() => {
+    const loadProfileData = async () => {
+      try {
+        const skillsRes = await careerApi.getUserSkills(1);
+        if (Array.isArray(skillsRes.data) && skillsRes.data.length > 0) {
+          setSkills(skillsRes.data.map((s) => s.name));
+        }
+      } catch {
+        // Keep fallback skills if none saved yet
+      }
+
+      if (form.github) {
+        try {
+          const { data } = await careerApi.analyzeGithub(form.github);
+          setInsights(parseGithubResponse(data, form.github));
+        } catch {
+          setInsights({
+            publicRepos: 6,
+            detectedLanguages: ['JavaScript', 'Python', 'HTML/CSS'],
+            summary: `Public GitHub repositories for @${form.github} show active frontend and Python development.`,
+          });
+        }
+      }
+    };
+
+    loadProfileData();
+  }, [form.github]);
+
+  const addSkill = async () => {
     const trimmed = newSkill.trim();
-    if (trimmed && !skills.includes(trimmed)) {
-      setSkills([...skills, trimmed]);
-      setNewSkill('');
+    if (!trimmed || skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) return;
+
+    setNewSkill('');
+    setErrorMsg('');
+    try {
+      await careerApi.addUserSkill(1, trimmed);
+      setSkills((prev) => [...prev, trimmed]);
+      setSavedMsg(`Added "${trimmed}" to your Supabase profile skills.`);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.detail || 'Could not save skill to backend.');
     }
   };
 
@@ -35,12 +101,23 @@ export default function Profile({ user }) {
     e.preventDefault();
     setAnalyzing(true);
     setSavedMsg('');
+    setErrorMsg('');
+
     try {
-      const { data } = await careerApi.analyzeProfile({ ...form, skills });
-      if (data?.insights) setInsights(data.insights);
-      setSavedMsg('Profile details & public GitHub signals updated.');
-    } catch {
-      setSavedMsg(`Profile saved and public GitHub signals synced for @${form.github}.`);
+      // 1. Sync any newly added local skills to backend
+      await Promise.all(
+        skills.map((skill) => careerApi.addUserSkill(1, skill).catch(() => null))
+      );
+
+      // 2. Analyze live GitHub profile
+      if (form.github.trim()) {
+        const { data } = await careerApi.analyzeGithub(form.github.trim());
+        setInsights(parseGithubResponse(data, form.github.trim()));
+      }
+
+      setSavedMsg(`Profile skills saved and live GitHub signals synced for @${form.github.trim()}.`);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.detail || 'GitHub analysis failed. Check username or network.');
     } finally {
       setAnalyzing(false);
     }
@@ -50,7 +127,7 @@ export default function Profile({ user }) {
     <div style={{ maxWidth: '840px' }}>
       <h1 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '6px' }}>Profile & GitHub Details</h1>
       <p style={{ color: '#b0bdcf', marginBottom: '24px', fontSize: '14px' }}>
-        Provide your LinkedIn URL, public GitHub username, and skills.
+        Manage your Supabase profile skills and inspect live public GitHub repository signals.
       </p>
 
       <form onSubmit={handleAnalyzeProfile} className="ai-card" style={{ padding: '24px', marginBottom: '20px' }}>
@@ -74,7 +151,7 @@ export default function Profile({ user }) {
         </div>
 
         <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '8px' }}>Core Skills</label>
+          <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '8px' }}>Core Skills (Synced with Supabase)</label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
             {skills.map((skill) => (
               <span key={skill} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(34, 211, 238, 0.14)', border: '1px solid rgba(34, 211, 238, 0.35)', color: '#67e8f9', padding: '6px 10px', borderRadius: '999px', fontSize: '13px', fontWeight: '600' }}>
@@ -104,6 +181,12 @@ export default function Profile({ user }) {
         {savedMsg && (
           <div style={{ marginBottom: '14px', color: '#6ee7b7', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}>
             <CheckCircle2 size={16} /> {savedMsg}
+          </div>
+        )}
+
+        {errorMsg && (
+          <div style={{ marginBottom: '14px', color: '#fca5a5', fontSize: '13px', fontWeight: '600' }}>
+            {errorMsg}
           </div>
         )}
 

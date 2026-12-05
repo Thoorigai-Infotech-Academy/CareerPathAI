@@ -1,16 +1,22 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { FileCheck2, Briefcase, Target, ClipboardList, ArrowRight, Sparkles } from 'lucide-react';
+import { careerApi, sampleData } from '../services/api';
 
-const DASHBOARD_DATA = {
+const DEFAULT_DASHBOARD = {
   candidateName: 'Krishna',
-  skillsCount: 6,
-  priorityGaps: ['TypeScript', 'SQL'],
-  missingCount: 3,
-  applicationsCount: 1,
-  jobs: [
-    { id: 'job-1', title: 'Frontend React Developer', company: 'Zoho Corp', location: 'Chennai, India', matchScore: 86 },
-    { id: 'job-2', title: 'Junior Full-Stack Engineer', company: 'Freshworks', location: 'Chennai, India', matchScore: 79 },
-  ],
+  resumeStatus: 'Ready',
+  skillsCount: sampleData.candidate.skills.length,
+  priorityGaps: sampleData.skillGaps.priorityGaps,
+  missingCount: sampleData.skillGaps.missingSkills.length,
+  applicationsCount: sampleData.applications.length,
+  jobs: sampleData.jobs.map((j) => ({
+    id: j.id,
+    title: j.title,
+    company: j.company,
+    location: j.location,
+    matchScore: j.matchScore,
+  })),
   skillBars: [
     { name: 'React & Frontend', pct: 88 },
     { name: 'Python & FastAPI', pct: 82 },
@@ -20,23 +26,164 @@ const DASHBOARD_DATA = {
 };
 
 export default function Dashboard({ user }) {
-  const topMatch = DASHBOARD_DATA.jobs[0].matchScore;
+  const [data, setData] = useState(DEFAULT_DASHBOARD);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadDashboard = async () => {
+      setLoading(true);
+      try {
+        const [resumesRes, jobsRes, appsRes] = await Promise.all([
+          careerApi.getUserResumes(1),
+          careerApi.getJobs(),
+          careerApi.getUserApplications(1),
+        ]);
+
+        const resumes = resumesRes.data?.resumes || [];
+        const jobList = jobsRes.data || [];
+        const appList = appsRes.data || [];
+
+        // 1. Latest resume skills & status
+        let resumeStatus = resumes.length > 0 ? 'Parsed' : 'Not Uploaded';
+        let skillsCount = 0;
+        let extractedSkills = [];
+
+        if (resumes.length > 0) {
+          const latestResume = resumes[resumes.length - 1];
+          resumeStatus = latestResume.status === 'analyzed' ? 'Analyzed' : 'Uploaded';
+          try {
+            const analysisRes = await careerApi.getResumeAnalysis(latestResume.resume_id);
+            const parsed = analysisRes.data?.analysis || {};
+            extractedSkills = parsed.skills || parsed.ai_analysis?.structured_resume?.skills || [];
+            skillsCount = extractedSkills.length;
+          } catch {
+            // Resume uploaded but not yet analyzed
+          }
+        }
+
+        // 2. Enrich jobs with live match scores
+        let rankedJobs = DEFAULT_DASHBOARD.jobs;
+        let missingCount = DEFAULT_DASHBOARD.missingCount;
+        let priorityGaps = DEFAULT_DASHBOARD.priorityGaps;
+
+        if (jobList.length > 0) {
+          const matchedJobs = await Promise.all(
+            jobList.map(async (job) => {
+              try {
+                const { data: match } = await careerApi.matchJob(1, job.id);
+                return {
+                  id: job.id,
+                  title: job.title,
+                  company: job.company,
+                  location: job.location || 'India',
+                  matchScore: Math.round(match.match_percentage || 0),
+                };
+              } catch {
+                return {
+                  id: job.id,
+                  title: job.title,
+                  company: job.company,
+                  location: job.location || 'India',
+                  matchScore: 0,
+                };
+              }
+            })
+          );
+
+          matchedJobs.sort((a, b) => b.matchScore - a.matchScore);
+          rankedJobs = matchedJobs.slice(0, 3);
+
+          // 3. Skill gaps against top matched job
+          try {
+            const { data: gap } = await careerApi.getSkillGap(1, rankedJobs[0].id);
+            missingCount = gap.skill_gap_count ?? 0;
+            priorityGaps = (gap.missing_skills || []).slice(0, 3);
+          } catch {
+            // Keep default if gap lookup fails
+          }
+        }
+
+        // 4. Build dynamic skill readiness bars
+        const topMatch = rankedJobs[0]?.matchScore ?? 0;
+        const skillBars =
+          extractedSkills.length > 0
+            ? [
+                { name: 'Core Extracted Skills', pct: Math.min(100, skillsCount * 12) },
+                { name: 'Top Role Match Readiness', pct: topMatch },
+                {
+                  name: 'Skill Gap Coverage',
+                  pct: Math.max(0, 100 - missingCount * 15),
+                },
+              ]
+            : DEFAULT_DASHBOARD.skillBars;
+
+        setData({
+          candidateName: user?.name || DEFAULT_DASHBOARD.candidateName,
+          resumeStatus,
+          skillsCount: skillsCount || DEFAULT_DASHBOARD.skillsCount,
+          priorityGaps: priorityGaps.length > 0 ? priorityGaps : ['None'],
+          missingCount,
+          applicationsCount: appList.length,
+          jobs: rankedJobs,
+          skillBars,
+        });
+      } catch {
+        // Keep default dashboard metrics if backend is unreachable
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadDashboard();
+  }, [user]);
+
+  const topMatch = data.jobs[0]?.matchScore ?? 0;
 
   const stats = [
-    { title: 'Resume Status', value: 'Parsed', sub: `${DASHBOARD_DATA.skillsCount} skills extracted`, color: '#67e8f9', icon: FileCheck2, to: '/analysis' },
-    { title: 'Job Matches', value: `${DASHBOARD_DATA.jobs.length} Roles`, sub: `Top match: ${topMatch}%`, color: '#a5b4fc', icon: Briefcase, to: '/jobs' },
-    { title: 'Skill Gaps', value: `${DASHBOARD_DATA.missingCount} Missing`, sub: DASHBOARD_DATA.priorityGaps.join(', '), color: '#f9a8d4', icon: Target, to: '/learning' },
-    { title: 'Applications', value: `${DASHBOARD_DATA.applicationsCount} Tracked`, sub: 'Active status tracker', color: '#6ee7b7', icon: ClipboardList, to: '/applications' },
+    {
+      title: 'Resume Status',
+      value: data.resumeStatus,
+      sub: `${data.skillsCount} skills extracted`,
+      color: '#67e8f9',
+      icon: FileCheck2,
+      to: '/analysis',
+    },
+    {
+      title: 'Job Matches',
+      value: `${data.jobs.length} Roles`,
+      sub: `Top match: ${topMatch}%`,
+      color: '#a5b4fc',
+      icon: Briefcase,
+      to: '/jobs',
+    },
+    {
+      title: 'Skill Gaps',
+      value: `${data.missingCount} Missing`,
+      sub: data.priorityGaps.join(', '),
+      color: '#f9a8d4',
+      icon: Target,
+      to: '/learning',
+    },
+    {
+      title: 'Applications',
+      value: `${data.applicationsCount} Tracked`,
+      sub: 'Active status tracker',
+      color: '#6ee7b7',
+      icon: ClipboardList,
+      to: '/applications',
+    },
   ];
 
   return (
     <div style={{ maxWidth: '1080px' }}>
       <div style={{ marginBottom: '26px' }}>
         <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
-          Welcome back, {user?.name || DASHBOARD_DATA.candidateName}
+          Welcome back, {user?.name || data.candidateName}
         </h1>
         <p style={{ color: '#b0bdcf', fontSize: '14px' }}>
-          AI-powered resume intelligence, skill gap telemetry, and ranked job matches.
+          {loading
+            ? 'Syncing live telemetry from Supabase...'
+            : 'AI-powered resume intelligence, skill gap telemetry, and ranked job matches.'}
         </p>
       </div>
 
@@ -89,7 +236,7 @@ export default function Dashboard({ user }) {
             Skill Readiness Breakdown
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {DASHBOARD_DATA.skillBars.map((bar) => (
+            {data.skillBars.map((bar) => (
               <div key={bar.name}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
                   <span style={{ color: '#cbd5e1' }}>{bar.name}</span>
@@ -118,7 +265,7 @@ export default function Dashboard({ user }) {
             <Link to="/jobs" style={{ fontSize: '12px', color: '#67e8f9', textDecoration: 'none', fontWeight: '600' }}>View all →</Link>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {DASHBOARD_DATA.jobs.map((job) => (
+            {data.jobs.map((job) => (
               <div key={job.id} style={{ background: 'rgba(15, 23, 42, 0.9)', border: '1px solid rgba(99, 102, 241, 0.22)', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                   <span style={{ fontWeight: '700', fontSize: '14px', color: '#f8fafc' }}>{job.title}</span>
