@@ -55,6 +55,25 @@ def test_private_route_requires_authentication(client_and_users):
     assert response.status_code == 401
 
 
+def test_current_user_route_requires_authentication(client_and_users):
+    client, _first_user, _second_user = client_and_users
+
+    response = client.get("/api/users/me")
+
+    assert response.status_code == 401
+
+
+def test_current_user_route_returns_the_authenticated_profile(client_and_users):
+    client, first_user, _second_user = client_and_users
+    client.cookies.set("careerpath_session", create_access_token(first_user.id))
+
+    response = client.get("/api/users/me")
+
+    assert response.status_code == 200
+    assert response.json()["user"]["id"] == first_user.id
+    assert response.json()["user"]["email"] == first_user.email
+
+
 def test_private_route_hides_another_users_records(client_and_users):
     client, first_user, second_user = client_and_users
     client.cookies.set("careerpath_session", create_access_token(first_user.id))
@@ -90,7 +109,7 @@ def test_signed_upload_intent_is_authenticated_and_user_scoped(client_and_users,
     assert response.status_code == 200
     assert response.json()["path"].startswith(f"users/{first_user.id}/")
     assert response.json()["token"].startswith("signed:")
-    assert response.json()["bucket"] == "resume-files"
+    assert response.json()["bucket"] == "resumes"
 
 
 def test_signed_upload_completion_validates_and_records_resume(client_and_users, monkeypatch):

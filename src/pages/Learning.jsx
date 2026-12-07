@@ -1,27 +1,27 @@
 import { useState, useEffect } from 'react';
 import { CheckCircle2, AlertCircle, BookOpen, ExternalLink } from 'lucide-react';
-import { careerApi, sampleData } from '../services/api';
+import { careerApi, getCurrentUserId } from '../services/api';
 
 export default function Learning() {
   const [jobs, setJobs] = useState([]);
   const [selectedJobId, setSelectedJobId] = useState('');
-  const [presentSkills, setPresentSkills] = useState(sampleData.skillGaps.presentSkills);
-  const [missingSkills, setMissingSkills] = useState(sampleData.skillGaps.missingSkills);
+  const [presentSkills, setPresentSkills] = useState([]);
+  const [missingSkills, setMissingSkills] = useState([]);
   const [completionPct, setCompletionPct] = useState(null);
-  const [plan, setPlan] = useState(sampleData.learningPlan);
+  const [plan, setPlan] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   // 1. Fetch available jobs for target role selection
   useEffect(() => {
     const loadJobs = async () => {
       try {
         const { data } = await careerApi.getJobs();
-        if (Array.isArray(data) && data.length > 0) {
-          setJobs(data);
-          setSelectedJobId(String(data[0].id));
-        }
-      } catch {
-        // Keep sample fallback if backend has no jobs yet
+        const jobList = Array.isArray(data) ? data : [];
+        setJobs(jobList);
+        setSelectedJobId(jobList.length ? String(jobList[0].id) : '');
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Failed to load target jobs.');
       }
     };
     loadJobs();
@@ -33,10 +33,13 @@ export default function Learning() {
 
     const loadGapAndLearning = async () => {
       setLoading(true);
+      setError('');
       try {
+        const userId = getCurrentUserId();
+        if (!userId) throw new Error('Sign in to view skill gaps and learning recommendations.');
         const [gapRes, learnRes] = await Promise.all([
-          careerApi.getSkillGap(1, selectedJobId),
-          careerApi.getLearningRecommendations(1, selectedJobId),
+          careerApi.getSkillGap(userId, selectedJobId),
+          careerApi.getLearningRecommendations(userId, selectedJobId),
         ]);
 
         const gapData = gapRes.data;
@@ -50,16 +53,20 @@ export default function Learning() {
           const resourceLinks = Array.isArray(rec.resources) ? rec.resources : [];
           return {
             skill: rec.skill,
-            priority: rec.level || 'Beginner',
-            resource: rec.topic || `${rec.skill} Fundamentals`,
+            priority: rec.level || '',
+            resource: rec.topic || '',
             steps: [rec.next_step].filter(Boolean),
             links: resourceLinks,
           };
         });
 
         setPlan(recs);
-      } catch {
-        // Fallback to sampleData on error
+      } catch (err) {
+        setPresentSkills([]);
+        setMissingSkills([]);
+        setCompletionPct(null);
+        setPlan([]);
+        setError(err.response?.data?.detail || err.message || 'Failed to load skill gaps and learning recommendations.');
       } finally {
         setLoading(false);
       }
@@ -102,6 +109,18 @@ export default function Learning() {
         )}
       </div>
 
+      {error && (
+        <div style={{ marginBottom: '18px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '13px' }}>
+          {error}
+        </div>
+      )}
+
+      {jobs.length === 0 && !error && (
+        <div className="ai-card" style={{ padding: '20px', marginBottom: '20px', color: '#b0bdcf', fontSize: '14px' }}>
+          No target jobs are available yet. Skill gap analysis will appear when jobs are added.
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '26px' }}>
         <div className="ai-card" style={{ padding: '20px' }}>
           <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#6ee7b7', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -115,7 +134,7 @@ export default function Learning() {
                 </span>
               ))
             ) : (
-              <span style={{ color: '#94a3b8', fontSize: '13px' }}>No saved skills found yet. Upload a resume first.</span>
+              <span style={{ color: '#94a3b8', fontSize: '13px' }}>No current skills available.</span>
             )}
           </div>
         </div>
@@ -143,7 +162,9 @@ export default function Learning() {
                 </span>
               ))
             ) : (
-              <span style={{ color: '#6ee7b7', fontSize: '13px' }}>All required skills matched!</span>
+              <span style={{ color: '#94a3b8', fontSize: '13px' }}>
+                {completionPct === null ? 'No skill gap data available.' : 'No missing skills reported.'}
+              </span>
             )}
           </div>
         </div>
@@ -155,7 +176,7 @@ export default function Learning() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         {plan.length === 0 ? (
           <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '14px' }}>
-            No skill gaps found for this role — you already have all required skills!
+            No learning recommendations are available for this role.
           </div>
         ) : (
           plan.map((item) => (
@@ -164,13 +185,17 @@ export default function Learning() {
                 <span style={{ fontSize: '16px', fontWeight: '700', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <BookOpen size={17} color="#67e8f9" /> {item.skill}
                 </span>
-                <span style={{ background: 'rgba(99, 102, 241, 0.22)', border: '1px solid rgba(99, 102, 241, 0.45)', color: '#a5b4fc', padding: '4px 11px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
-                  {item.priority}
-                </span>
+                {item.priority && (
+                  <span style={{ background: 'rgba(99, 102, 241, 0.22)', border: '1px solid rgba(99, 102, 241, 0.45)', color: '#a5b4fc', padding: '4px 11px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                    {item.priority}
+                  </span>
+                )}
               </div>
-              <div style={{ fontSize: '13px', color: '#b0bdcf', marginBottom: '10px' }}>
-                Topic: <strong style={{ color: '#67e8f9' }}>{item.resource}</strong>
-              </div>
+              {item.resource && (
+                <div style={{ fontSize: '13px', color: '#b0bdcf', marginBottom: '10px' }}>
+                  Topic: <strong style={{ color: '#67e8f9' }}>{item.resource}</strong>
+                </div>
+              )}
               <ol style={{ paddingLeft: '20px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.6 }}>
                 {item.steps.map((step, i) => (
                   <li key={i} style={{ marginBottom: '4px' }}>{step}</li>

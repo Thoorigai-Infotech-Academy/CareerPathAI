@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Sparkles, Check, Copy, RefreshCw } from 'lucide-react';
-import { careerApi, sampleData } from '../services/api';
+import { Check, Copy, RefreshCw } from 'lucide-react';
+import { careerApi, getCurrentUserId } from '../services/api';
 
 // Normalize Member 3's fix_my_resume Pydantic output into UI card items
 function mapFixMyResumeToCards(fixData) {
@@ -12,16 +12,16 @@ function mapFixMyResumeToCards(fixData) {
       if (typeof entry === 'string') {
         return {
           id: `ai-fix-${idx}`,
-          section: `Suggestion ${idx + 1}`,
-          original: 'Current resume phrasing',
+          section: 'Suggestion',
+          original: '',
           suggested: entry,
           accepted: false,
         };
       }
       return {
         id: `ai-fix-${idx}`,
-        section: entry.section || entry.area || entry.category || `Section ${idx + 1}`,
-        original: entry.original || entry.before || entry.current || 'Existing resume content',
+        section: entry.section || entry.area || entry.category || 'Suggestion',
+        original: entry.original || entry.before || entry.current || '',
         suggested: entry.suggested || entry.improved || entry.rewritten || entry.after || entry.recommendation || JSON.stringify(entry),
         accepted: false,
       };
@@ -48,7 +48,7 @@ function mapFixMyResumeToCards(fixData) {
         return {
           id: `ai-fix-${idx}`,
           section: key.replace(/_/g, ' '),
-          original: val.original || val.before || 'Current section text',
+          original: val.original || val.before || '',
           suggested: val.suggested || val.improved || val.after || JSON.stringify(val),
           accepted: false,
         };
@@ -56,7 +56,7 @@ function mapFixMyResumeToCards(fixData) {
       return {
         id: `ai-fix-${idx}`,
         section: key.replace(/_/g, ' '),
-        original: 'Current resume section',
+        original: '',
         suggested: Array.isArray(val) ? val.join(' • ') : String(val),
         accepted: false,
       };
@@ -67,46 +67,45 @@ function mapFixMyResumeToCards(fixData) {
 }
 
 export default function Improve() {
-  const [resumeId, setResumeId] = useState(() => localStorage.getItem('careerpath_resume_id') || '');
-  const [items, setItems] = useState(sampleData.improvements);
+  const [resumeId, setResumeId] = useState('');
+  const [items, setItems] = useState([]);
   const [targetRole, setTargetRole] = useState('');
-  const [loadingAi, setLoadingAi] = useState(false);
+  const [loadingAi, setLoadingAi] = useState(true);
   const [error, setError] = useState('');
-  const [customLine, setCustomLine] = useState('');
-  const [customResult, setCustomResult] = useState('');
-  const [loadingCustom, setLoadingCustom] = useState(false);
   const [copiedId, setCopiedId] = useState('');
 
   // Load existing AI fix_my_resume data on mount
   useEffect(() => {
     const fetchExistingFixes = async () => {
+      const userId = getCurrentUserId();
+      if (!userId) {
+        setError('Sign in to view resume suggestions.');
+        setLoadingAi(false);
+        return;
+      }
+
       try {
-        let activeId = resumeId;
-        if (!activeId) {
-          const listRes = await careerApi.getUserResumes(1);
-          const resumes = listRes.data?.resumes || [];
-          if (resumes.length > 0) {
-            activeId = String(resumes[resumes.length - 1].resume_id);
-            setResumeId(activeId);
-            localStorage.setItem('careerpath_resume_id', activeId);
-          }
+        const listRes = await careerApi.getUserResumes(userId);
+        const resumes = listRes.data?.resumes || [];
+        if (!resumes.length) {
+          setError('No resume uploaded yet. Upload a resume to get suggestions.');
+          return;
         }
 
-        if (activeId) {
-          const { data } = await careerApi.getAiResumeAnalysis(activeId);
-          const fixData = data?.ai_analysis?.main_section?.fix_my_resume;
-          const mapped = mapFixMyResumeToCards(fixData);
-          if (mapped.length > 0) {
-            setItems(mapped);
-          }
-        }
-      } catch {
-        // AI analysis not run yet — keep sampleData until user clicks Generate
+        const activeId = String(resumes[resumes.length - 1].resume_id);
+        setResumeId(activeId);
+        const { data } = await careerApi.getAiResumeAnalysis(activeId);
+        const fixData = data?.ai_analysis?.main_section?.fix_my_resume;
+        setItems(mapFixMyResumeToCards(fixData));
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Could not load resume suggestions.');
+      } finally {
+        setLoadingAi(false);
       }
     };
 
     fetchExistingFixes();
-  }, [resumeId]);
+  }, []);
 
   const handleRunFixMyResume = async () => {
     if (!resumeId) {
@@ -119,8 +118,9 @@ export default function Improve() {
       const { data } = await careerApi.analyzeResumeWithAI(resumeId, targetRole.trim() || null);
       const fixData = data?.ai_analysis?.main_section?.fix_my_resume;
       const mapped = mapFixMyResumeToCards(fixData);
+      setItems(mapped);
       if (mapped.length > 0) {
-        setItems(mapped);
+        setError('');
       } else {
         setError('Gemini returned no rewrite items for this resume.');
       }
@@ -139,20 +139,6 @@ export default function Improve() {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(''), 1500);
-  };
-
-  const handleGenerateCustom = async (e) => {
-    e.preventDefault();
-    if (!customLine.trim()) return;
-    setLoadingCustom(true);
-    try {
-      const cleaned = customLine.trim().replace(/\.$/, '');
-      setCustomResult(
-        `Engineered and delivered ${cleaned.charAt(0).toLowerCase() + cleaned.slice(1)}, improving reliability, maintainability, and measurable user outcomes.`
-      );
-    } finally {
-      setLoadingCustom(false);
-    }
   };
 
   return (
@@ -201,10 +187,12 @@ export default function Improve() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', marginBottom: '16px' }}>
-              <div style={{ background: 'rgba(9, 13, 22, 0.65)', border: '1px solid rgba(148, 163, 184, 0.15)', padding: '14px', borderRadius: '12px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '600', color: '#b0bdcf', marginBottom: '6px' }}>Original Text</div>
-                <div style={{ fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>{item.original}</div>
-              </div>
+              {item.original && (
+                <div style={{ background: 'rgba(9, 13, 22, 0.65)', border: '1px solid rgba(148, 163, 184, 0.15)', padding: '14px', borderRadius: '12px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '600', color: '#b0bdcf', marginBottom: '6px' }}>Original Text</div>
+                  <div style={{ fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>{item.original}</div>
+                </div>
+              )}
 
               <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(52, 211, 153, 0.3)', padding: '14px', borderRadius: '12px' }}>
                 <div style={{ fontSize: '12px', fontWeight: '600', color: '#6ee7b7', marginBottom: '6px' }}>AI Suggested Edit</div>
@@ -231,28 +219,13 @@ export default function Improve() {
             </div>
           </div>
         ))}
-      </div>
-
-      <form onSubmit={handleGenerateCustom} className="ai-card" style={{ padding: '22px' }}>
-        <h2 style={{ fontSize: '16px', fontWeight: '700', color: '#f8fafc', marginBottom: '10px' }}>Rewrite Another Resume Line</h2>
-        <textarea
-          rows={3}
-          placeholder="Paste a bullet point from your resume..."
-          value={customLine}
-          onChange={(e) => setCustomLine(e.target.value)}
-          className="ai-input"
-          style={{ marginBottom: '12px' }}
-        />
-        <button type="submit" disabled={loadingCustom} className="ai-btn-primary">
-          <Sparkles size={15} /> {loadingCustom ? 'Generating...' : 'Suggest Clearer Wording'}
-        </button>
-
-        {customResult && (
-          <div style={{ marginTop: '14px', padding: '14px', background: 'rgba(99, 102, 241, 0.16)', border: '1px solid rgba(34, 211, 238, 0.35)', borderRadius: '12px', color: '#e0e7ff', fontSize: '14px', lineHeight: 1.5 }}>
-            {customResult}
+        {!items.length && !error && !loadingAi && (
+          <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '14px' }}>
+            No resume suggestions are available yet. Generate AI fixes to create suggestions from your resume.
           </div>
         )}
-      </form>
+      </div>
+
     </div>
   );
 }

@@ -11,7 +11,7 @@ UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
 def _supabase_settings() -> tuple[str, str, str] | None:
     url = os.getenv("SUPABASE_URL", "").rstrip("/")
     key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
-    bucket = os.getenv("SUPABASE_STORAGE_BUCKET", "resume-files")
+    bucket = os.getenv("SUPABASE_STORAGE_BUCKET", "resumes")
     if url and key:
         return url, key, bucket
     return None

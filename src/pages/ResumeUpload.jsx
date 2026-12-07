@@ -79,14 +79,11 @@ export default function ResumeUpload() {
       }
 
       const resumeId = uploadRes.data.resume_id;
-      localStorage.setItem('careerpath_resume_id', resumeId);
-      localStorage.setItem('careerpath_uploaded_file', file.name);
 
       // 2. Parse resume & save extracted skills
       setProgress(65);
       setStatusText('Extracting skills and sections...');
-      const analyzeRes = await careerApi.analyzeResume(resumeId);
-      localStorage.setItem('careerpath_resume_analysis', JSON.stringify(analyzeRes.data.analysis));
+      await careerApi.analyzeResume(resumeId);
 
       setProgress(90);
       setStatusText('Saving skills to your profile...');

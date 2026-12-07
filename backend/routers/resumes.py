@@ -77,7 +77,7 @@ def create_resume_upload_url(
     return {
         "path": object_key,
         "token": token,
-        "bucket": os.getenv("SUPABASE_STORAGE_BUCKET", "resume-files"),
+        "bucket": os.getenv("SUPABASE_STORAGE_BUCKET", "resumes"),
     }
 
 

@@ -13,6 +13,9 @@ CORS is configured to allow:
 - http://localhost:5173
 - http://127.0.0.1:5173
 
+Google Sign-In also requires the frontend origin to be listed under
+**Authorized JavaScript origins** for the OAuth client in Google Cloud Console.
+
 ---
 
 ## 1. User Authentication
@@ -41,6 +44,11 @@ Request:
   "id_token": "GOOGLE_ID_TOKEN"
 }
 ```
+
+### Get Current User
+- Method: GET
+- Endpoint: `/api/users/me`
+- Authentication: `careerpath_session` HTTP-only cookie
 
 ---
 

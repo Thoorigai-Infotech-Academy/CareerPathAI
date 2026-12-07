@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { GitBranch, Plus, X, CheckCircle2 } from 'lucide-react';
-import { careerApi, sampleData } from '../services/api';
+import { GitBranch, Plus, CheckCircle2 } from 'lucide-react';
+import { careerApi, getCurrentUserId } from '../services/api';
 
 function parseGithubResponse(ghData, username) {
   const analysis = ghData?.github_analysis || ghData || {};
@@ -8,7 +8,7 @@ function parseGithubResponse(ghData, username) {
     analysis.public_repos ??
     analysis.total_repos ??
     analysis.repo_count ??
-    (Array.isArray(analysis.repositories) ? analysis.repositories.length : 0);
+    (Array.isArray(analysis.repositories) ? analysis.repositories.length : null);
 
   let detectedLanguages = [];
   if (Array.isArray(analysis.top_languages)) {
@@ -19,32 +19,32 @@ function parseGithubResponse(ghData, username) {
     detectedLanguages = Object.keys(analysis.languages);
   }
 
-  const summary =
-    analysis.summary ||
-    analysis.bio ||
-    `Analyzed @${username}: ${publicRepos} public repositories detected on GitHub.`;
+  const summary = analysis.summary || analysis.bio || (
+    publicRepos !== null ? `Analyzed @${username}: ${publicRepos} public repositories detected on GitHub.` : ''
+  );
 
   return {
     publicRepos,
-    detectedLanguages: detectedLanguages.length > 0 ? detectedLanguages : ['JavaScript', 'Python'],
+    detectedLanguages,
     summary,
   };
 }
 
 export default function Profile({ user }) {
+  const initialGithub = user?.github || '';
   const [form, setForm] = useState({
-    fullName: user?.name || sampleData.candidate.name,
-    email: user?.email || sampleData.candidate.email,
-    linkedin: sampleData.candidate.linkedin,
-    github: sampleData.candidate.github,
+    fullName: user?.name || '',
+    email: user?.email || '',
+    linkedin: user?.linkedin || '',
+    github: user?.github || '',
   });
-  const [skills, setSkills] = useState(sampleData.candidate.skills);
+  const [skills, setSkills] = useState([]);
   const [newSkill, setNewSkill] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [insights, setInsights] = useState({
-    publicRepos: 0,
-    detectedLanguages: ['JavaScript', 'Python'],
-    summary: 'Loading public GitHub profile signals...',
+    publicRepos: null,
+    detectedLanguages: [],
+    summary: 'Enter a GitHub username to analyze public profile data.',
   });
   const [savedMsg, setSavedMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -52,31 +52,32 @@ export default function Profile({ user }) {
   // Load saved Supabase skills & initial GitHub analysis on mount
   useEffect(() => {
     const loadProfileData = async () => {
-      try {
-        const skillsRes = await careerApi.getUserSkills(1);
-        if (Array.isArray(skillsRes.data) && skillsRes.data.length > 0) {
-          setSkills(skillsRes.data.map((s) => s.name));
-        }
-      } catch {
-        // Keep fallback skills if none saved yet
+      const userId = getCurrentUserId();
+      if (!userId) {
+        setErrorMsg('Sign in to load your profile data.');
+        return;
       }
 
-      if (form.github) {
+      try {
+        const skillsRes = await careerApi.getUserSkills(userId);
+        setSkills(Array.isArray(skillsRes.data) ? skillsRes.data.map((s) => s.name) : []);
+      } catch (err) {
+        setErrorMsg(err.response?.data?.detail || 'Could not load profile skills.');
+      }
+
+      if (initialGithub.trim()) {
         try {
-          const { data } = await careerApi.analyzeGithub(form.github);
-          setInsights(parseGithubResponse(data, form.github));
-        } catch {
-          setInsights({
-            publicRepos: 6,
-            detectedLanguages: ['JavaScript', 'Python', 'HTML/CSS'],
-            summary: `Public GitHub repositories for @${form.github} show active frontend and Python development.`,
-          });
+          const { data } = await careerApi.analyzeGithub(initialGithub.trim());
+          setInsights(parseGithubResponse(data, initialGithub.trim()));
+        } catch (err) {
+          setInsights({ publicRepos: null, detectedLanguages: [], summary: '' });
+          setErrorMsg(err.response?.data?.detail || 'Could not load GitHub profile data.');
         }
       }
     };
 
     loadProfileData();
-  }, [form.github]);
+  }, [initialGithub]);
 
   const addSkill = async () => {
     const trimmed = newSkill.trim();
@@ -85,16 +86,12 @@ export default function Profile({ user }) {
     setNewSkill('');
     setErrorMsg('');
     try {
-      await careerApi.addUserSkill(1, trimmed);
+      await careerApi.addUserSkill(getCurrentUserId(), trimmed);
       setSkills((prev) => [...prev, trimmed]);
       setSavedMsg(`Added "${trimmed}" to your Supabase profile skills.`);
     } catch (err) {
       setErrorMsg(err.response?.data?.detail || 'Could not save skill to backend.');
     }
-  };
-
-  const removeSkill = (skillToRemove) => {
-    setSkills(skills.filter((s) => s !== skillToRemove));
   };
 
   const handleAnalyzeProfile = async (e) => {
@@ -104,19 +101,19 @@ export default function Profile({ user }) {
     setErrorMsg('');
 
     try {
-      // 1. Sync any newly added local skills to backend
-      await Promise.all(
-        skills.map((skill) => careerApi.addUserSkill(1, skill).catch(() => null))
-      );
-
-      // 2. Analyze live GitHub profile
+      // Analyze the live GitHub profile; skills are persisted when added.
       if (form.github.trim()) {
         const { data } = await careerApi.analyzeGithub(form.github.trim());
         setInsights(parseGithubResponse(data, form.github.trim()));
+      } else {
+        setInsights({ publicRepos: null, detectedLanguages: [], summary: '' });
+        setSavedMsg('Enter a GitHub username to analyze public profile data.');
+        return;
       }
 
-      setSavedMsg(`Profile skills saved and live GitHub signals synced for @${form.github.trim()}.`);
+      setSavedMsg(`Live GitHub signals synced for @${form.github.trim()}.`);
     } catch (err) {
+      setInsights({ publicRepos: null, detectedLanguages: [], summary: '' });
       setErrorMsg(err.response?.data?.detail || 'GitHub analysis failed. Check username or network.');
     } finally {
       setAnalyzing(false);
@@ -153,14 +150,11 @@ export default function Profile({ user }) {
         <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '8px' }}>Core Skills (Synced with Supabase)</label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
-            {skills.map((skill) => (
+            {skills.length ? skills.map((skill) => (
               <span key={skill} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(34, 211, 238, 0.14)', border: '1px solid rgba(34, 211, 238, 0.35)', color: '#67e8f9', padding: '6px 10px', borderRadius: '999px', fontSize: '13px', fontWeight: '600' }}>
                 {skill}
-                <button type="button" onClick={() => removeSkill(skill)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#67e8f9', display: 'flex' }}>
-                  <X size={14} />
-                </button>
               </span>
-            ))}
+            )) : <span style={{ fontSize: '13px', color: '#94a3b8' }}>No saved skills yet.</span>}
           </div>
 
           <div style={{ display: 'flex', gap: '8px', maxWidth: '340px' }}>
@@ -201,8 +195,8 @@ export default function Profile({ user }) {
         </h2>
         <p style={{ fontSize: '14px', color: '#cbd5e1', marginBottom: '10px' }}>{insights.summary}</p>
         <div style={{ fontSize: '13px', color: '#b0bdcf' }}>
-          Public Repositories: <strong style={{ color: '#f8fafc' }}>{insights.publicRepos}</strong> · Detected Languages:{' '}
-          <strong style={{ color: '#67e8f9' }}>{insights.detectedLanguages.join(', ')}</strong>
+          Public Repositories: <strong style={{ color: '#f8fafc' }}>{insights.publicRepos ?? '—'}</strong> · Detected Languages:{' '}
+          <strong style={{ color: '#67e8f9' }}>{insights.detectedLanguages.join(', ') || '—'}</strong>
         </div>
       </div>
     </div>

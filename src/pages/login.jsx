@@ -4,8 +4,9 @@ import careerPathLogo from '../assets/careerpath-logo.png';
 import { careerApi } from '../services/api';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const GOOGLE_STATE_KEY = '__careerpathGsiState';
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, authError = '' }) {
   const navigate = useNavigate();
   const googleBtnRef = useRef(null);
   const [loading, setLoading] = useState(false);
@@ -49,15 +50,25 @@ export default function Login({ onLogin }) {
       }
     };
 
+    const googleState = window[GOOGLE_STATE_KEY] || {
+      initializedClientId: null,
+      credentialHandler: null,
+    };
+    window[GOOGLE_STATE_KEY] = googleState;
+    googleState.credentialHandler = handleCredentialResponse;
+
     const initGoogleGSI = () => {
       if (!window.google?.accounts?.id) return false;
 
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: handleCredentialResponse,
-      });
+      if (googleState.initializedClientId !== GOOGLE_CLIENT_ID) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: (response) => window[GOOGLE_STATE_KEY]?.credentialHandler?.(response),
+        });
+        googleState.initializedClientId = GOOGLE_CLIENT_ID;
+      }
 
-      if (googleBtnRef.current) {
+      if (googleBtnRef.current && googleBtnRef.current.dataset.gsiRendered !== 'true') {
         window.google.accounts.id.renderButton(googleBtnRef.current, {
           theme: 'filled_black',
           size: 'large',
@@ -65,6 +76,7 @@ export default function Login({ onLogin }) {
           width: 320,
           text: 'continue_with',
         });
+        googleBtnRef.current.dataset.gsiRendered = 'true';
       }
 
       setGsiReady(true);
@@ -195,13 +207,20 @@ export default function Login({ onLogin }) {
           </button>
         )}
 
+        {import.meta.env.DEV && GOOGLE_CLIENT_ID && (
+          <p style={{ marginTop: '12px', color: '#94a3b8', fontSize: '11px' }}>
+            Google OAuth must authorize this origin:{' '}
+            <code>{window.location.origin}</code>
+          </p>
+        )}
+
         {loading && (
           <div style={{ marginTop: '12px', fontSize: '13px', color: '#67e8f9' }}>
             Verifying Google account with server...
           </div>
         )}
 
-        {error && (
+        {(authError || error) && (
           <div
             style={{
               marginTop: '14px',
@@ -213,7 +232,7 @@ export default function Login({ onLogin }) {
               fontSize: '12px',
             }}
           >
-            {error}
+            {authError || error}
           </div>
         )}
       </div>

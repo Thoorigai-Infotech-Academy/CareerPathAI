@@ -39,7 +39,7 @@ def test_signed_upload_token_is_extracted_from_supabase_url(monkeypatch):
             return None
 
         def json(self):
-            return {"url": "/storage/v1/object/upload/sign/resume-files/users/1/a.pdf?token=signed-token"}
+            return {"url": "/storage/v1/object/upload/sign/resumes/users/1/a.pdf?token=signed-token"}
 
     monkeypatch.setattr("storage.httpx.post", lambda *args, **kwargs: FakeResponse())
 

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import User
 from schemas import GoogleAuthRequest, UserResponse
-from security import create_access_token
+from security import create_access_token, get_current_user
 
 IS_PRODUCTION = os.getenv("VERCEL") == "1" or os.getenv("ENVIRONMENT") == "production"
 
@@ -90,3 +90,10 @@ def logout(response: Response):
         path="/",
     )
     return {"message": "Signed out"}
+
+
+@router.get("/me")
+def get_current_user_profile(
+    current_user: User = Depends(get_current_user),
+):
+    return {"user": UserResponse.model_validate(current_user).model_dump()}

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Briefcase, MapPin, ExternalLink, BookmarkPlus, CheckCircle2 } from 'lucide-react';
-import { careerApi, sampleData } from '../services/api';
+import { careerApi, getCurrentUserId } from '../services/api';
 
 export default function Jobs() {
   const [jobs, setJobs] = useState([]);
@@ -17,55 +17,60 @@ export default function Jobs() {
       setError('');
       try {
         const { data: jobList } = await careerApi.getJobs();
-
         if (!jobList || jobList.length === 0) {
-          setJobs(sampleData.jobs);
-          setLoading(false);
+          setJobs([]);
           return;
         }
 
-        // Fetch real skill match score for each job from /api/matching/1/{job_id}
+        const userId = getCurrentUserId();
+        if (!userId) {
+          throw new Error('Sign in to calculate job match scores.');
+        }
+
         const enrichedJobs = await Promise.all(
           jobList.map(async (job) => {
             try {
-              const { data: match } = await careerApi.matchJob(1, job.id);
+              const { data: match } = await careerApi.matchJob(userId, job.id);
               const matched = match.matching_skills || [];
               const missing = match.missing_skills || [];
               const totalReq = matched.length + missing.length;
+              const matchScore = Number.isFinite(match.match_percentage)
+                ? Math.round(match.match_percentage)
+                : null;
 
               return {
                 id: job.id,
                 title: job.title,
                 company: job.company,
-                location: job.location || 'Remote / India',
-                workMode: job.job_type || 'Full-time',
-                source: 'CareerPath Live DB',
-                date: job.created_at ? job.created_at.slice(0, 10) : '2026-12',
-                applyUrl: job.source_url || '#',
-                matchScore: Math.round(match.match_percentage || 0),
+                location: job.location || 'Not specified',
+                workMode: job.job_type || 'Not specified',
+                source: job.source || 'CareerPath',
+                date: job.created_at ? job.created_at.slice(0, 10) : 'Date unavailable',
+                applyUrl: job.source_url || '',
+                matchScore,
                 matchedSkills: matched,
                 missingSkills: missing,
+                matchError: matchScore === null ? 'Match score unavailable.' : '',
                 reasons: [
-                  totalReq > 0
-                    ? `Matches ${matched.length} of ${totalReq} required skills`
-                    : 'No specific skill requirements listed yet',
-                  job.description ? job.description.slice(0, 90) + (job.description.length > 90 ? '...' : '') : 'Verified job listing',
+                  ...(totalReq > 0 ? [`Matches ${matched.length} of ${totalReq} required skills`] : []),
+                  ...(job.description ? [job.description.slice(0, 90) + (job.description.length > 90 ? '...' : '')] : []),
                 ],
               };
-            } catch {
+            } catch (err) {
               return {
                 id: job.id,
                 title: job.title,
                 company: job.company,
-                location: job.location || 'India',
-                workMode: job.job_type || 'Full-time',
-                source: 'CareerPath Live DB',
-                date: '2026-12',
-                applyUrl: job.source_url || '#',
-                matchScore: 0,
+                location: job.location || 'Not specified',
+                workMode: job.job_type || 'Not specified',
+                source: job.source || 'CareerPath',
+                date: job.created_at ? job.created_at.slice(0, 10) : 'Date unavailable',
+                applyUrl: job.source_url || '',
+                matchScore: null,
                 matchedSkills: [],
                 missingSkills: [],
-                reasons: [job.description || 'Match score unavailable'],
+                reasons: [],
+                matchError: err.response?.data?.detail || 'Match score unavailable.',
               };
             }
           })
@@ -76,7 +81,7 @@ export default function Jobs() {
         setJobs(enrichedJobs);
       } catch (err) {
         setError(err.response?.data?.detail || 'Failed to load jobs from backend.');
-        setJobs(sampleData.jobs);
+        setJobs([]);
       } finally {
         setLoading(false);
       }
@@ -95,10 +100,7 @@ export default function Jobs() {
   const handleSaveJob = async (job) => {
     if (savedIds.includes(job.id)) return;
     try {
-      if (typeof job.id !== 'number') {
-        throw new Error('This sample listing cannot be saved until it is available in the job database.');
-      }
-      await careerApi.saveApplication(job.id, '');
+      await careerApi.saveApplication(getCurrentUserId(), job.id, '');
       setSavedIds([...savedIds, job.id]);
     } catch (err) {
       setError(err.response?.data?.detail || 'Could not save job application.');
@@ -192,7 +194,7 @@ export default function Jobs() {
                     boxShadow: '0 0 14px rgba(34, 211, 238, 0.2)',
                   }}
                 >
-                  Match Score: {job.matchScore}%
+                  Match Score: {job.matchScore === null ? 'Unavailable' : `${job.matchScore}%`}
                 </div>
               </div>
 
@@ -200,32 +202,39 @@ export default function Jobs() {
               <div style={{ background: 'rgba(9, 13, 22, 0.65)', border: '1px solid rgba(148, 163, 184, 0.14)', borderRadius: '12px', padding: '14px', marginBottom: '16px', fontSize: '13px' }}>
                 <div style={{ marginBottom: '6px', color: '#cbd5e1' }}>
                   <strong style={{ color: '#6ee7b7' }}>Matched Skills:</strong>{' '}
-                  {job.matchedSkills.length > 0 ? job.matchedSkills.join(', ') : 'None yet'}
+                  {job.matchScore === null ? 'Unavailable' : job.matchedSkills.length > 0 ? job.matchedSkills.join(', ') : 'None'}
                 </div>
                 <div style={{ marginBottom: '8px', color: '#cbd5e1' }}>
                   <strong style={{ color: '#fca5a5' }}>Missing Skills:</strong>{' '}
-                  {job.missingSkills.length > 0 ? job.missingSkills.join(', ') : 'None'}
+                  {job.matchScore === null ? 'Unavailable' : job.missingSkills.length > 0 ? job.missingSkills.join(', ') : 'None'}
                 </div>
+                {job.matchError && <div style={{ color: '#fca5a5', marginBottom: '8px' }}>{job.matchError}</div>}
                 <div style={{ color: '#b0bdcf' }}>
-                  <strong style={{ color: '#e2e8f0' }}>Why it matches:</strong>
-                  <ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>
-                    {job.reasons.map((r, idx) => (
-                      <li key={idx} style={{ marginBottom: '3px' }}>{r}</li>
-                    ))}
-                  </ul>
+                  {job.reasons.length > 0 && (
+                    <>
+                      <strong style={{ color: '#e2e8f0' }}>Why it matches:</strong>
+                      <ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>
+                        {job.reasons.map((r, idx) => (
+                          <li key={idx} style={{ marginBottom: '3px' }}>{r}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </div>
               </div>
 
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <a
-                  href={job.applyUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ai-btn-primary"
-                  style={{ textDecoration: 'none' }}
-                >
-                  Official Application Link <ExternalLink size={14} />
-                </a>
+                {job.applyUrl && (
+                  <a
+                    href={job.applyUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ai-btn-primary"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Official Application Link <ExternalLink size={14} />
+                  </a>
+                )}
 
                 <button
                   type="button"
@@ -239,6 +248,11 @@ export default function Jobs() {
             </div>
           );
         })}
+        {!loading && filteredJobs.length === 0 && (
+          <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '14px' }}>
+            {jobs.length === 0 ? 'No job listings are available yet.' : 'No jobs match the selected filters.'}
+          </div>
+        )}
       </div>
     </div>
   );

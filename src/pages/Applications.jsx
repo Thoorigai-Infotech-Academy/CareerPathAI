@@ -1,19 +1,20 @@
 import { useState, useEffect } from 'react';
 import { ExternalLink, Plus } from 'lucide-react';
-import { careerApi, sampleData } from '../services/api';
+import { careerApi, getCurrentUserId } from '../services/api';
 
-const STATUS_OPTIONS = ['Saved', 'Applied', 'Interview', 'Closed'];
+const STATUS_OPTIONS = ['Saved', 'Applied', 'Interview', 'Rejected', 'Accepted'];
 
 const STATUS_COLORS = {
   Saved: { bg: 'rgba(148, 163, 184, 0.16)', border: 'rgba(148, 163, 184, 0.35)', text: '#cbd5e1' },
   Applied: { bg: 'rgba(34, 211, 238, 0.16)', border: 'rgba(34, 211, 238, 0.4)', text: '#67e8f9' },
   Interview: { bg: 'rgba(99, 102, 241, 0.22)', border: 'rgba(129, 140, 248, 0.45)', text: '#a5b4fc' },
-  Closed: { bg: 'rgba(244, 114, 182, 0.16)', border: 'rgba(244, 114, 182, 0.35)', text: '#f9a8d4' },
+  Rejected: { bg: 'rgba(244, 114, 182, 0.16)', border: 'rgba(244, 114, 182, 0.35)', text: '#f9a8d4' },
+  Accepted: { bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.35)', text: '#6ee7b7' },
 };
 
-const formatStatusLabel = (status = 'saved') => {
+const formatStatusLabel = (status = '') => {
   const s = status.toLowerCase();
-  return STATUS_OPTIONS.find((opt) => opt.toLowerCase() === s) || 'Saved';
+  return STATUS_OPTIONS.find((opt) => opt.toLowerCase() === s) || status;
 };
 
 export default function Applications() {
@@ -32,36 +33,29 @@ export default function Applications() {
       setError('');
       try {
         const [appsRes, jobsRes] = await Promise.all([
-          careerApi.getUserApplications(1),
+          careerApi.getUserApplications(getCurrentUserId()),
           careerApi.getJobs(),
         ]);
 
         const jobsMap = new Map((jobsRes.data || []).map((j) => [j.id, j]));
         const appList = appsRes.data || [];
 
-        if (appList.length === 0) {
-          setApplications(sampleData.applications);
-          setLoading(false);
-          return;
-        }
-
         const mapped = appList.map((app) => {
           const job = app.job || jobsMap.get(app.job_id) || {};
           return {
             id: app.id,
             jobId: app.job_id,
-            jobTitle: job.title || `Job #${app.job_id}`,
-            company: job.company || 'Company',
-            applyUrl: job.source_url || 'https://example.com',
+            jobTitle: job.title || 'Job details unavailable',
+            company: job.company || '',
+            applyUrl: job.source_url || '',
             status: formatStatusLabel(app.status),
-            updatedAt: (app.updated_at || app.created_at || new Date().toISOString()).slice(0, 10),
           };
         });
 
         setApplications(mapped);
       } catch (err) {
         setError(err.response?.data?.detail || 'Failed to load applications.');
-        setApplications(sampleData.applications);
+        setApplications([]);
       } finally {
         setLoading(false);
       }
@@ -71,20 +65,16 @@ export default function Applications() {
   }, []);
 
   const handleStatusChange = async (id, newStatus) => {
-    const previous = [...applications];
-    setApplications(
-      applications.map((app) =>
-        app.id === id ? { ...app, status: newStatus, updatedAt: new Date().toISOString().slice(0, 10) } : app
-      )
-    );
-
-    if (typeof id === 'number') {
-      try {
-        await careerApi.updateApplicationStatus(id, newStatus.toLowerCase());
-      } catch (err) {
-        setError(err.response?.data?.detail || 'Failed to update status on server.');
-        setApplications(previous);
-      }
+    setError('');
+    try {
+      const { data: updatedApplication } = await careerApi.updateApplicationStatus(id, newStatus.toLowerCase());
+      setApplications((current) =>
+        current.map((app) =>
+          app.id === id ? { ...app, status: formatStatusLabel(updatedApplication.status) } : app
+        )
+      );
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to update status on server.');
     }
   };
 
@@ -100,30 +90,22 @@ export default function Applications() {
       const { data: createdJob } = await careerApi.createJob({
         title: jobTitle.trim(),
         company: company.trim(),
-        location: 'India',
-        job_type: 'Full-time',
-        description: `${jobTitle.trim()} at ${company.trim()}`,
-        source_url: applyUrl.trim() || 'https://example.com',
+        ...(applyUrl.trim() ? { source_url: applyUrl.trim() } : {}),
       });
 
       // 2. Save job to user's application tracker
-      const { data: savedApp } = await careerApi.saveApplication(1, createdJob.id, '');
+      const { data: savedApp } = await careerApi.saveApplication(getCurrentUserId(), createdJob.id);
 
       const newRecord = {
         id: savedApp.id,
         jobId: createdJob.id,
         jobTitle: createdJob.title,
         company: createdJob.company,
-        applyUrl: createdJob.source_url || 'https://example.com',
+        applyUrl: createdJob.source_url || '',
         status: formatStatusLabel(savedApp.status),
-        updatedAt: new Date().toISOString().slice(0, 10),
       };
 
-      setApplications((prev) =>
-        prev.filter((item) => typeof item.id === 'number').length === 0
-          ? [newRecord]
-          : [newRecord, ...prev]
-      );
+      setApplications((prev) => [newRecord, ...prev]);
       setJobTitle('');
       setCompany('');
       setApplyUrl('');
@@ -142,7 +124,7 @@ export default function Applications() {
       <p style={{ color: '#b0bdcf', marginBottom: '22px', fontSize: '14px' }}>
         {loading
           ? 'Loading tracked applications...'
-          : 'Track saved jobs, access official application links, and update status (Saved, Applied, Interview, Closed).'}
+          : 'Track saved jobs, access official application links, and update status (Saved, Applied, Interview, Rejected, Accepted).'}
       </p>
 
       {error && (
@@ -208,28 +190,28 @@ export default function Applications() {
             >
               <div>
                 <div style={{ fontSize: '16px', fontWeight: '700', color: '#f8fafc' }}>{app.jobTitle}</div>
-                <div style={{ fontSize: '13px', color: '#b0bdcf', marginTop: '3px' }}>
-                  {app.company} · Updated {app.updatedAt}
-                </div>
+                {app.company && <div style={{ fontSize: '13px', color: '#b0bdcf', marginTop: '3px' }}>{app.company}</div>}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <a
-                  href={app.applyUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    fontSize: '13px',
-                    color: '#67e8f9',
-                    textDecoration: 'none',
-                    fontWeight: '600',
-                  }}
-                >
-                  Official Link <ExternalLink size={14} />
-                </a>
+                {app.applyUrl && (
+                  <a
+                    href={app.applyUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '13px',
+                      color: '#67e8f9',
+                      textDecoration: 'none',
+                      fontWeight: '600',
+                    }}
+                  >
+                    Official Link <ExternalLink size={14} />
+                  </a>
+                )}
 
                 <select
                   value={app.status}
@@ -256,6 +238,11 @@ export default function Applications() {
             </div>
           );
         })}
+        {!loading && !error && applications.length === 0 && (
+          <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '14px' }}>
+            No applications tracked yet. Save a job or add an application to get started.
+          </div>
+        )}
       </div>
     </div>
   );
