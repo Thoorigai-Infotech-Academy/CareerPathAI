@@ -141,8 +141,8 @@ export default function ResumeUpload() {
 
   return (
     <div style={{ maxWidth: '720px' }}>
-      <h1 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '6px' }}>Upload Resume</h1>
-      <p style={{ color: '#b0bdcf', marginBottom: '24px', fontSize: '14px' }}>
+      <h1 style={{ fontSize: '26px', fontWeight: '700', marginBottom: '6px' }}>Upload Resume</h1>
+      <p style={{ color: '#b0bdcf', marginBottom: '24px', fontSize: '16px' }}>
         Upload a PDF or DOCX resume to extract education, experience, projects, certifications, and skills.
       </p>
 
@@ -155,7 +155,7 @@ export default function ResumeUpload() {
             border: '1px solid rgba(99, 102, 241, 0.35)',
             borderRadius: '10px',
             color: '#cbd5e1',
-            fontSize: '14px',
+            fontSize: '16px',
             overflowWrap: 'anywhere',
           }}
         >
@@ -179,27 +179,27 @@ export default function ResumeUpload() {
           }}
         >
           <FileUp size={36} color="#67e8f9" style={{ marginBottom: '12px' }} />
-          <span style={{ fontWeight: '600', fontSize: '15px', color: '#f8fafc' }}>
+          <span style={{ fontWeight: '600', fontSize: '16px', color: '#f8fafc' }}>
             Click to select your resume (PDF or DOCX)
           </span>
-          <span style={{ fontSize: '13px', color: '#b0bdcf', marginTop: '4px' }}>
+          <span style={{ fontSize: '15px', color: '#b0bdcf', marginTop: '4px' }}>
             Maximum file size: 10 MB
           </span>
           <input type="file" accept=".pdf,.docx" onChange={handleFileChange} style={{ display: 'none' }} />
         </label>
 
         {file && (
-          <div style={{ marginTop: '16px', padding: '12px 14px', background: 'rgba(99, 102, 241, 0.16)', border: '1px solid rgba(99, 102, 241, 0.35)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '14px' }}>
+          <div style={{ marginTop: '16px', padding: '12px 14px', background: 'rgba(99, 102, 241, 0.16)', border: '1px solid rgba(99, 102, 241, 0.35)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '16px' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600', color: '#67e8f9' }}>
               <FileText size={16} /> {file.name}
             </span>
-            <span style={{ color: '#b0bdcf', fontSize: '12px' }}>{(file.size / 1024).toFixed(1)} KB</span>
+            <span style={{ color: '#b0bdcf', fontSize: '14px' }}>{(file.size / 1024).toFixed(1)} KB</span>
           </div>
         )}
 
         {uploading && (
           <div style={{ marginTop: '16px' }}>
-            <div style={{ fontSize: '13px', color: '#b0bdcf', marginBottom: '6px' }}>
+            <div style={{ fontSize: '15px', color: '#b0bdcf', marginBottom: '6px' }}>
               {statusText || 'Uploading & parsing...'} {progress}%
             </div>
             <div style={{ width: '100%', height: '8px', background: '#1e293b', borderRadius: '999px', overflow: 'hidden' }}>
@@ -209,13 +209,13 @@ export default function ResumeUpload() {
         )}
 
         {error && (
-          <div style={{ marginTop: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ marginTop: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <AlertCircle size={16} /> {error}
           </div>
         )}
 
         {success && (
-          <div style={{ marginTop: '16px', padding: '14px', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', color: '#6ee7b7', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ marginTop: '16px', padding: '14px', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', color: '#6ee7b7', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600' }}>
               <CheckCircle2 size={18} /> Resume uploaded & parsed successfully!
             </span>

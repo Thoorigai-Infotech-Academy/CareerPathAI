@@ -159,10 +159,10 @@ export default function Login({ onLogin, authError = '' }) {
           }}
         />
 
-        <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '8px' }}>
+        <h1 style={{ fontSize: '28px', fontWeight: '700', color: '#f8fafc', marginBottom: '8px' }}>
           CareerPath AI
         </h1>
-        <p style={{ fontSize: '14px', color: '#d1dfe1', marginBottom: '26px', lineHeight: 1.5 }}>
+        <p style={{ fontSize: '16px', color: '#d1dfe1', marginBottom: '26px', lineHeight: 1.5 }}>
           Sign in with your Google account to launch your AI career workspace
         </p>
 
@@ -192,7 +192,7 @@ export default function Login({ onLogin, authError = '' }) {
               padding: '13px 18px',
               color: '#eaf2f2',
               borderRadius: '12px',
-              fontSize: '15px',
+              fontSize: '16px',
               fontWeight: '600',
               cursor: 'pointer',
             }}
@@ -208,14 +208,14 @@ export default function Login({ onLogin, authError = '' }) {
         )}
 
         {import.meta.env.DEV && GOOGLE_CLIENT_ID && (
-          <p style={{ marginTop: '12px', color: '#94a3b8', fontSize: '11px' }}>
+          <p style={{ marginTop: '12px', color: '#94a3b8', fontSize: '13px' }}>
             Google OAuth must authorize this origin:{' '}
             <code>{window.location.origin}</code>
           </p>
         )}
 
         {loading && (
-          <div style={{ marginTop: '12px', fontSize: '13px', color: '#67e8f9' }}>
+          <div style={{ marginTop: '12px', fontSize: '15px', color: '#67e8f9' }}>
             Verifying Google account with server...
           </div>
         )}
@@ -229,7 +229,7 @@ export default function Login({ onLogin, authError = '' }) {
               border: '1px solid rgba(239, 68, 68, 0.4)',
               borderRadius: '10px',
               color: '#fca5a5',
-              fontSize: '12px',
+              fontSize: '14px',
             }}
           >
             {authError || error}

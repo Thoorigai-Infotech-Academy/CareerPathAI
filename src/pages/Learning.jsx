@@ -182,10 +182,10 @@ export default function Learning() {
     <div style={{ maxWidth: '940px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px', marginBottom: '22px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+          <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
             Skill Gaps & Learning Plan
           </h1>
-          <p style={{ color: '#b0bdcf', fontSize: '14px' }}>
+          <p style={{ color: '#b0bdcf', fontSize: '16px' }}>
             {loading
               ? 'Analyzing skill gaps for selected target job...'
               : 'Compare your current skills against target job requirements and follow practical learning steps.'}
@@ -299,13 +299,13 @@ export default function Learning() {
       </div>
 
       {error && (
-        <div style={{ marginBottom: '18px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '13px' }}>
+        <div style={{ marginBottom: '18px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '15px' }}>
           {error}
         </div>
       )}
 
       {jobs.length === 0 && !error && (
-        <div className="ai-card" style={{ padding: '20px', marginBottom: '20px', color: '#b0bdcf', fontSize: '14px' }}>
+        <div className="ai-card" style={{ padding: '20px', marginBottom: '20px', color: '#b0bdcf', fontSize: '16px' }}>
           No target jobs are available yet. Skill gap analysis will appear when jobs are added.
         </div>
       )}
@@ -324,7 +324,7 @@ export default function Learning() {
             background: 'rgba(34, 211, 238, 0.1)',
             border: '1px solid rgba(34, 211, 238, 0.35)',
             borderRadius: '999px',
-            fontSize: '13px',
+            fontSize: '15px',
             color: '#cbd5e1',
           }}
         >
@@ -338,24 +338,24 @@ export default function Learning() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '26px' }}>
         <div className="ai-card" style={{ padding: '20px' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#6ee7b7', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#6ee7b7', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <CheckCircle2 size={17} /> Skills Already Present
           </h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {presentSkills.length > 0 ? (
               presentSkills.map((s) => (
-                <span key={s} style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(52, 211, 153, 0.35)', color: '#6ee7b7', padding: '5px 12px', borderRadius: '999px', fontSize: '13px', fontWeight: '600' }}>
+                <span key={s} style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(52, 211, 153, 0.35)', color: '#6ee7b7', padding: '5px 12px', borderRadius: '999px', fontSize: '15px', fontWeight: '600' }}>
                   {s}
                 </span>
               ))
             ) : (
-              <span style={{ color: '#94a3b8', fontSize: '13px' }}>No current skills available.</span>
+              <span style={{ color: '#94a3b8', fontSize: '15px' }}>No current skills available.</span>
             )}
           </div>
         </div>
 
         <div className="ai-card" style={{ padding: '20px' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#f9a8d4', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#f9a8d4', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <AlertCircle size={17} /> Missing & Priority Skills
           </h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -369,7 +369,7 @@ export default function Learning() {
                     border: '1px solid rgba(244, 114, 182, 0.45)',
                     padding: '5px 12px',
                     borderRadius: '999px',
-                    fontSize: '13px',
+                    fontSize: '15px',
                     fontWeight: '600',
                   }}
                 >
@@ -377,7 +377,7 @@ export default function Learning() {
                 </span>
               ))
             ) : (
-              <span style={{ color: '#94a3b8', fontSize: '13px' }}>
+              <span style={{ color: '#94a3b8', fontSize: '15px' }}>
                 {completionPct === null ? 'No skill gap data available.' : 'No missing skills reported.'}
               </span>
             )}
@@ -385,33 +385,33 @@ export default function Learning() {
         </div>
       </div>
 
-      <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#f8fafc', marginBottom: '14px' }}>
+      <h2 style={{ fontSize: '19px', fontWeight: '700', color: '#f8fafc', marginBottom: '14px' }}>
         Recommended Learning Steps
       </h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         {plan.length === 0 ? (
-          <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '14px' }}>
+          <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '16px' }}>
             No learning recommendations are available for this role.
           </div>
         ) : (
           plan.map((item) => (
             <div key={item.skill} className="ai-card" style={{ padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <span style={{ fontSize: '16px', fontWeight: '700', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '17px', fontWeight: '700', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <BookOpen size={17} color="#67e8f9" /> {item.skill}
                 </span>
                 {item.priority && (
-                  <span style={{ background: 'rgba(99, 102, 241, 0.22)', border: '1px solid rgba(99, 102, 241, 0.45)', color: '#a5b4fc', padding: '4px 11px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                  <span style={{ background: 'rgba(99, 102, 241, 0.22)', border: '1px solid rgba(99, 102, 241, 0.45)', color: '#a5b4fc', padding: '4px 11px', borderRadius: '999px', fontSize: '14px', fontWeight: '700' }}>
                     {item.priority}
                   </span>
                 )}
               </div>
               {item.resource && (
-                <div style={{ fontSize: '13px', color: '#b0bdcf', marginBottom: '10px' }}>
+                <div style={{ fontSize: '15px', color: '#b0bdcf', marginBottom: '10px' }}>
                   Topic: <strong style={{ color: '#67e8f9' }}>{item.resource}</strong>
                 </div>
               )}
-              <ol style={{ paddingLeft: '20px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.6 }}>
+              <ol style={{ paddingLeft: '20px', fontSize: '16px', color: '#cbd5e1', lineHeight: 1.6 }}>
                 {item.steps.map((step, i) => (
                   <li key={i} style={{ marginBottom: '4px' }}>{step}</li>
                 ))}
@@ -429,7 +429,7 @@ export default function Learning() {
                         target="_blank"
                         rel="noreferrer"
                         className="ai-btn-secondary"
-                        style={{ textDecoration: 'none', fontSize: '12px', padding: '5px 10px' }}
+                        style={{ textDecoration: 'none', fontSize: '14px', padding: '5px 10px' }}
                       >
                         {label} <ExternalLink size={12} />
                       </a>

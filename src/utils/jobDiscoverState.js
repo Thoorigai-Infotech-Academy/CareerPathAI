@@ -29,12 +29,14 @@ const normalizeFilters = (value, fallback) => {
     ? saved.experience.filter((level) => typeof level === 'string').at(-1) || ''
     : typeof saved.experience === 'string' ? saved.experience : fallback.experience;
   const legacySliderValues = { entry: 2, mid: 5, senior: 8, lead: 12 };
+  const savedScore = Number.isFinite(saved.score) ? saved.score : fallback.score;
+  const score = savedScore === 75 ? 80 : savedScore;
   return {
     ...fallback,
     search: typeof saved.search === 'string' ? saved.search : fallback.search,
     roles,
     experience,
-    score: Number.isFinite(saved.score) ? saved.score : fallback.score,
+    score,
     years: legacyExperience
       ? legacySliderValues[experience] ?? fallback.years
       : Number.isFinite(saved.years) ? saved.years : fallback.years,

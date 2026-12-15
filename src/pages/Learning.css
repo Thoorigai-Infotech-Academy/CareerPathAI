@@ -9,7 +9,7 @@
   display: block;
   margin-bottom: 7px;
   color: #b7c5d5;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -49,7 +49,7 @@
   background: transparent;
   color: #edf4f8;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .learning-role-search input::placeholder {
@@ -146,7 +146,7 @@
 .learning-role-option-title {
   overflow: hidden;
   color: #e7eef5;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -155,7 +155,7 @@
 .learning-role-option-company {
   overflow: hidden;
   color: #91a3b6;
-  font-size: 10px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -163,7 +163,7 @@
 .learning-role-empty {
   padding: 12px 10px;
   color: #9aabbd;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 @media (max-width: 620px) {

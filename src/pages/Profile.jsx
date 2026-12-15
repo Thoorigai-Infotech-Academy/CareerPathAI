@@ -180,36 +180,36 @@ export default function Profile({ user }) {
 
   return (
     <div style={{ maxWidth: '840px' }}>
-      <h1 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '6px' }}>Profile & GitHub Details</h1>
-      <p style={{ color: '#b0bdcf', marginBottom: '24px', fontSize: '14px' }}>
+      <h1 style={{ fontSize: '26px', fontWeight: '700', marginBottom: '6px' }}>Profile & GitHub Details</h1>
+      <p style={{ color: '#b0bdcf', marginBottom: '24px', fontSize: '16px' }}>
         Manage your Supabase profile skills and inspect live public GitHub repository signals.
       </p>
 
       <form onSubmit={handleAnalyzeProfile} className="ai-card" style={{ padding: '24px', marginBottom: '20px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginBottom: '18px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>Full Name</label>
+            <label style={{ display: 'block', fontSize: '15px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>Full Name</label>
             <input type="text" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="ai-input" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>Email</label>
+            <label style={{ display: 'block', fontSize: '15px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>Email</label>
             <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="ai-input" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>LinkedIn Profile URL</label>
+            <label style={{ display: 'block', fontSize: '15px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>LinkedIn Profile URL</label>
             <input type="text" value={form.linkedin} onChange={(e) => setForm({ ...form, linkedin: e.target.value })} className="ai-input" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>GitHub Username</label>
+            <label style={{ display: 'block', fontSize: '15px', fontWeight: '600', color: '#cbd5e1', marginBottom: '6px' }}>GitHub Username</label>
             <input type="text" value={form.github} onChange={(e) => setForm({ ...form, github: e.target.value })} className="ai-input" />
           </div>
         </div>
 
         <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#cbd5e1', marginBottom: '8px' }}>Core Skills (Synced with Supabase)</label>
+          <label style={{ display: 'block', fontSize: '15px', fontWeight: '600', color: '#cbd5e1', marginBottom: '8px' }}>Core Skills (Synced with Supabase)</label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
             {skills.length ? skills.map((skill) => (
-              <span key={skill.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(34, 211, 238, 0.14)', border: '1px solid rgba(34, 211, 238, 0.35)', color: '#67e8f9', padding: '6px 10px', borderRadius: '999px', fontSize: '13px', fontWeight: '600' }}>
+              <span key={skill.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(34, 211, 238, 0.14)', border: '1px solid rgba(34, 211, 238, 0.35)', color: '#67e8f9', padding: '6px 10px', borderRadius: '999px', fontSize: '15px', fontWeight: '600' }}>
                 {skill.name}
                 <button
                   type="button"
@@ -234,7 +234,7 @@ export default function Profile({ user }) {
                   {deletingSkillId === skill.id ? '…' : <X size={14} />}
                 </button>
               </span>
-            )) : <span style={{ fontSize: '13px', color: '#94a3b8' }}>No saved skills yet.</span>}
+            )) : <span style={{ fontSize: '15px', color: '#94a3b8' }}>No saved skills yet.</span>}
           </div>
 
           <div style={{ display: 'flex', gap: '8px', maxWidth: '340px' }}>
@@ -253,13 +253,13 @@ export default function Profile({ user }) {
         </div>
 
         {savedMsg && (
-          <div style={{ marginBottom: '14px', color: '#6ee7b7', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}>
+          <div style={{ marginBottom: '14px', color: '#6ee7b7', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}>
             <CheckCircle2 size={16} /> {savedMsg}
           </div>
         )}
 
         {errorMsg && (
-          <div style={{ marginBottom: '14px', color: '#fca5a5', fontSize: '13px', fontWeight: '600' }}>
+          <div style={{ marginBottom: '14px', color: '#fca5a5', fontSize: '15px', fontWeight: '600' }}>
             {errorMsg}
           </div>
         )}
@@ -270,11 +270,11 @@ export default function Profile({ user }) {
       </form>
 
       <div className="ai-card" style={{ padding: '20px' }}>
-        <h2 style={{ fontSize: '16px', fontWeight: '700', color: '#67e8f9', marginBottom: '8px' }}>
+        <h2 style={{ fontSize: '17px', fontWeight: '700', color: '#67e8f9', marginBottom: '8px' }}>
           Public GitHub Signal Summary (@{form.github})
         </h2>
-        <p style={{ fontSize: '14px', color: '#cbd5e1', marginBottom: '10px' }}>{insights.summary}</p>
-        <div style={{ fontSize: '13px', color: '#b0bdcf' }}>
+        <p style={{ fontSize: '16px', color: '#cbd5e1', marginBottom: '10px' }}>{insights.summary}</p>
+        <div style={{ fontSize: '15px', color: '#b0bdcf' }}>
           Public Repositories: <strong style={{ color: '#f8fafc' }}>{insights.publicRepos ?? '—'}</strong> · Detected Languages:{' '}
           <strong style={{ color: '#67e8f9' }}>{insights.detectedLanguages.join(', ') || '—'}</strong>
         </div>

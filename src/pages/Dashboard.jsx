@@ -31,6 +31,7 @@ import {
   calculateRoleScore,
   calculateWeightedAtsScore,
 } from '../utils/atsScoring.js';
+import { normalizeAtsAssessment } from '../utils/resumeAnalysisData';
 
 const EMPTY_DASHBOARD = {
   candidateName: '',
@@ -384,6 +385,10 @@ export default function Dashboard({ user }) {
   ];
   const activeJobApplied = topJob
     && (data.appliedJobIds || []).concat(localAppliedJobIds).includes(Number(topJob.id));
+  const resumeAtsScore = normalizeAtsAssessment(
+    data.resumeAnalysis,
+    data.resumeAnalysis?.ai_analysis,
+  ).atsScore;
 
   const handleQuickApply = async () => {
     if (!topJob || !user?.id || activeJobApplied) return;
@@ -414,6 +419,18 @@ export default function Dashboard({ user }) {
       color: '#67e8f9',
       icon: FileCheck2,
       to: data.resumeStatus === 'Not Uploaded' ? '/resume' : '/analysis',
+    },
+    {
+      title: 'Resume ATS Score',
+      value: resumeAtsScore === null ? '—' : `${resumeAtsScore}%`,
+      sub: resumeAtsScore === null
+        ? data.resumeStatus === 'Not Uploaded'
+          ? 'Upload a resume to get scored'
+          : 'Analyze resume to see score'
+        : `${resumeAtsScore >= 80 ? 'High' : resumeAtsScore >= 60 ? 'Moderate' : 'Needs Improvement'} ATS readiness`,
+      color: '#67e8f9',
+      icon: FileText,
+      to: '/analysis',
     },
     {
       title: 'Job Matches',
@@ -452,10 +469,10 @@ export default function Dashboard({ user }) {
   return (
     <div style={{ maxWidth: '1080px' }}>
       <div style={{ marginBottom: '26px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+        <h1 style={{ fontSize: '28px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
           Welcome back, {user?.name || data.candidateName}
         </h1>
-        <p style={{ color: '#b0bdcf', fontSize: '14px' }}>
+        <p style={{ color: '#b0bdcf', fontSize: '16px' }}>
           {loading
             ? 'Syncing live telemetry from Supabase...'
             : 'AI-powered resume intelligence, skill gap telemetry, and ranked job matches.'}
@@ -463,7 +480,7 @@ export default function Dashboard({ user }) {
       </div>
 
       {error && (
-        <div style={{ marginBottom: '18px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '13px' }}>
+        <div style={{ marginBottom: '18px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '15px' }}>
           {error}
         </div>
       )}
@@ -473,11 +490,11 @@ export default function Dashboard({ user }) {
         {stats.map(({ title, value, sub, color, icon: Icon, to }) => (
           <Link key={title} to={to} className="ai-card" style={{ textDecoration: 'none', padding: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '13px', fontWeight: '600', color: '#b0bdcf' }}>{title}</span>
+              <span style={{ fontSize: '15px', fontWeight: '600', color: '#b0bdcf' }}>{title}</span>
               <Icon size={18} color={color} />
             </div>
-            <div style={{ fontSize: '24px', fontWeight: '700', color }}>{value}</div>
-            <div style={{ fontSize: '12px', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ fontSize: '26px', fontWeight: '700', color }}>{value}</div>
+            <div style={{ fontSize: '14px', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span>{sub}</span>
               <ArrowRight size={13} color={color} />
             </div>

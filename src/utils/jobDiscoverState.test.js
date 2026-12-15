@@ -39,6 +39,31 @@ test('restores persisted draft filters, applied filters, slider, score, and sort
   assert.deepEqual(readJobDiscoverState(storage), state);
 });
 
+test('persists every supported match score threshold', () => {
+  const storage = createStorage();
+  for (const score of [0, 50, 70, 80, 90]) {
+    const state = {
+      filters: { ...INITIAL_JOB_FILTERS, score },
+      appliedFilters: { ...EMPTY_JOB_FILTERS, score },
+      showHighestFirst: true,
+    };
+
+    persistJobDiscoverState(state, storage);
+    assert.deepEqual(readJobDiscoverState(storage), state);
+  }
+});
+
+test('migrates the former high-match threshold to the new High Match tier', () => {
+  const storage = createStorage();
+  storage.setItem(JOB_DISCOVER_SESSION_KEY, JSON.stringify({
+    filters: { ...INITIAL_JOB_FILTERS, score: 75 },
+  }));
+
+  const migrated = readJobDiscoverState(storage);
+  assert.equal(migrated.filters.score, 80);
+  assert.equal(migrated.appliedFilters.score, 80);
+});
+
 test('uses defaults for absent or malformed session data', () => {
   const storage = createStorage();
   assert.deepEqual(readJobDiscoverState(storage), {

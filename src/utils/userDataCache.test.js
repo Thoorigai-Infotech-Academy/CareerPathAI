@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clearUserDataCache,
+  getHiddenApplicationIds,
   getUserCachedData,
   hasUserCachedData,
   invalidateUserDataCache,
   loadUserCachedData,
+  setHiddenApplicationIds,
 } from './userDataCache.js';
 
 test('cache entries are scoped to each user', async () => {
@@ -122,4 +124,18 @@ test('logout clearing removes a user cache entry', async () => {
 
   assert.equal(hasUserCachedData('user-1', 'jobs'), false);
   assert.equal(getUserCachedData('user-1', 'jobs'), undefined);
+});
+
+test('hidden application IDs persist separately for each user', () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+
+  setHiddenApplicationIds('user-1', [12, '13', 12], storage);
+  setHiddenApplicationIds('user-2', [21], storage);
+
+  assert.deepEqual(getHiddenApplicationIds('user-1', storage), ['12', '13']);
+  assert.deepEqual(getHiddenApplicationIds('user-2', storage), ['21']);
 });

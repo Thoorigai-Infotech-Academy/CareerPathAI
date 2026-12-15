@@ -1,11 +1,13 @@
 import axios from 'axios';
 import {
   clearUserDataCache,
+  getHiddenApplicationIds,
   getStoredResumeMetadata,
   getUserCachedData,
   hasUserCachedData,
   invalidateUserDataCache,
   loadUserCachedData,
+  setHiddenApplicationIds,
   setStoredResumeMetadata,
   setUserCachedData,
 } from '../utils/userDataCache';
@@ -299,11 +301,13 @@ export const loadCachedResumeFixes = (userId) =>
 
 export {
   clearUserDataCache,
+  getHiddenApplicationIds,
   getStoredResumeMetadata,
   getUserCachedData,
   hasUserCachedData,
   invalidateUserDataCache,
   loadUserCachedData,
+  setHiddenApplicationIds,
   setStoredResumeMetadata,
   setUserCachedData,
 };

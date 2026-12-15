@@ -52,7 +52,7 @@ export default function Layout({ user, onLogout, children }) {
               alt="CareerPath AI logo"
               style={{ width: '36px', height: '36px', borderRadius: '9px', objectFit: 'cover', boxShadow: '0 0 16px rgba(103, 232, 249, 0.35)' }}
             />
-            <span style={{ fontSize: '18px', fontWeight: '700', background: 'linear-gradient(90deg, #f8fafc, #67e8f9)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+            <span style={{ fontSize: '19px', fontWeight: '700', background: 'linear-gradient(90deg, #f8fafc, #67e8f9)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               CareerPath AI
             </span>
           </div>
@@ -69,7 +69,7 @@ export default function Layout({ user, onLogout, children }) {
                   padding: '10px 12px',
                   borderRadius: '10px',
                   textDecoration: 'none',
-                  fontSize: '14px',
+                  fontSize: '16px',
                   fontWeight: isActive ? '600' : '400',
                   background: isActive ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(34, 211, 238, 0.16))' : 'transparent',
                   border: isActive ? '1px solid rgba(34, 211, 238, 0.35)' : '1px solid transparent',
@@ -84,7 +84,7 @@ export default function Layout({ user, onLogout, children }) {
         </div>
 
         <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.12)', paddingTop: '14px' }}>
-          <div style={{ fontSize: '12px', color: '#a8b5c7', padding: '0 10px 10px' }}>
+          <div style={{ fontSize: '14px', color: '#a8b5c7', padding: '0 10px 10px' }}>
             {user?.email || 'Google Account'}
           </div>
           <button
@@ -100,7 +100,7 @@ export default function Layout({ user, onLogout, children }) {
               color: '#fca5a5',
               border: '1px solid rgba(239, 68, 68, 0.25)',
               borderRadius: '10px',
-              fontSize: '14px',
+              fontSize: '16px',
               fontWeight: '600',
               cursor: 'pointer',
             }}

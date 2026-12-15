@@ -57,8 +57,10 @@ const EXPERIENCE_LEVEL_YEARS = { entry: 2, mid: 5, senior: 8, lead: 12 };
 
 const SCORE_OPTIONS = [
   { value: 0, label: 'Any match score', summary: 'Any', className: 'is-neutral' },
-  { value: 50, label: 'Above 50%', summary: 'Good Match', className: 'is-cyan' },
-  { value: 75, label: 'Above 75%', summary: 'High Match', className: 'is-emerald' },
+  { value: 50, label: 'Above 50%', summary: 'Moderate Match', className: 'is-moderate' },
+  { value: 70, label: 'Above 70%', summary: 'Good Match', className: 'is-good' },
+  { value: 80, label: 'Above 80%', summary: 'High Match', className: 'is-high' },
+  { value: 90, label: 'Above 90%', summary: 'Excellent Match', className: 'is-excellent' },
 ];
 
 const roleMatches = (title, role) => {
@@ -593,7 +595,7 @@ export default function Jobs() {
               >
                 <span className="jobs-experience-trigger-copy">
                   <span className="jobs-filter-label">Match Score</span>
-                  <span className={`jobs-match-pill ${SCORE_OPTIONS.find((option) => option.value === filters.score)?.className || (filters.score > 0 ? 'is-emerald' : 'is-neutral')}`}>
+                  <span className={`jobs-match-pill ${SCORE_OPTIONS.find((option) => option.value === filters.score)?.className || (filters.score > 0 ? 'is-high' : 'is-neutral')}`}>
                     {SCORE_OPTIONS.find((option) => option.value === filters.score)?.summary || (filters.score > 0 ? `>${filters.score}%` : 'Any')}
                   </span>
                 </span>

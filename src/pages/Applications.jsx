@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
-import { ExternalLink, Plus } from 'lucide-react';
+import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import {
   careerApi,
   getCurrentUserId,
+  getHiddenApplicationIds,
   getUserCachedData,
   loadCachedApplications,
   loadCachedJobs,
   loadUserCachedData,
+  setHiddenApplicationIds,
   setUserCachedData,
 } from '../services/api';
 
@@ -40,11 +42,17 @@ const mapApplications = (appList, jobs) => {
   });
 };
 
+const filterHiddenApplications = (applications, hiddenIds) => {
+  const hiddenIdSet = new Set(hiddenIds);
+  return applications.filter((application) => !hiddenIdSet.has(String(application.id)));
+};
+
 export default function Applications() {
   const userId = getCurrentUserId();
   const [initialApplications] = useState(() =>
     getUserCachedData(userId, 'applicationsPage'));
-  const [applications, setApplications] = useState(() => initialApplications || []);
+  const [applications, setApplications] = useState(() =>
+    filterHiddenApplications(initialApplications || [], getHiddenApplicationIds(userId)));
   const [loading, setLoading] = useState(() => !initialApplications);
   const [error, setError] = useState('');
   const [jobTitle, setJobTitle] = useState('');
@@ -57,7 +65,10 @@ export default function Applications() {
     const loadApplications = async () => {
       const cachedApplications = getUserCachedData(userId, 'applicationsPage');
       if (cachedApplications) {
-        setApplications(cachedApplications);
+        setApplications(filterHiddenApplications(
+          cachedApplications,
+          getHiddenApplicationIds(userId),
+        ));
         setLoading(false);
         return;
       }
@@ -74,7 +85,7 @@ export default function Applications() {
         });
 
         if (!active) return;
-        setApplications(mapped);
+        setApplications(filterHiddenApplications(mapped, getHiddenApplicationIds(userId)));
       } catch (err) {
         if (active) {
           setError(err.response?.data?.detail || 'Failed to load applications.');
@@ -105,6 +116,21 @@ export default function Applications() {
       });
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to update status on server.');
+    }
+  };
+
+  const handleDeleteApplication = (id) => {
+    try {
+      const hiddenIds = getHiddenApplicationIds(userId);
+      setHiddenApplicationIds(userId, [...hiddenIds, id]);
+      setApplications((current) => {
+        const updated = current.filter((app) => String(app.id) !== String(id));
+        setUserCachedData(userId, 'applicationsPage', updated);
+        return updated;
+      });
+    } catch (deleteError) {
+      console.error('Could not hide application from the tracker:', deleteError);
+      setError('Could not hide this application. Check local storage permissions and try again.');
     }
   };
 
@@ -152,17 +178,17 @@ export default function Applications() {
 
   return (
     <div style={{ maxWidth: '940px' }}>
-      <h1 style={{ fontSize: '24px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+      <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
         Application Tracker
       </h1>
-      <p style={{ color: '#b0bdcf', marginBottom: '22px', fontSize: '14px' }}>
+      <p style={{ color: '#b0bdcf', marginBottom: '22px', fontSize: '16px' }}>
         {loading
           ? 'Loading tracked applications...'
           : 'Track saved jobs, access official application links, and update status (Saved, Applied, Interview, Rejected, Accepted).'}
       </p>
 
       {error && (
-        <div style={{ marginBottom: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '13px' }}>
+        <div style={{ marginBottom: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '15px' }}>
           {error}
         </div>
       )}
@@ -223,11 +249,11 @@ export default function Applications() {
               }}
             >
               <div>
-                <div style={{ fontSize: '16px', fontWeight: '700', color: '#f8fafc' }}>{app.jobTitle}</div>
-                {app.company && <div style={{ fontSize: '13px', color: '#b0bdcf', marginTop: '3px' }}>{app.company}</div>}
+                <div style={{ fontSize: '17px', fontWeight: '700', color: '#f8fafc' }}>{app.jobTitle}</div>
+                {app.company && <div style={{ fontSize: '15px', color: '#b0bdcf', marginTop: '3px' }}>{app.company}</div>}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
                 {app.applyUrl && (
                   <a
                     href={app.applyUrl}
@@ -237,7 +263,7 @@ export default function Applications() {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
-                      fontSize: '13px',
+                      fontSize: '15px',
                       color: '#67e8f9',
                       textDecoration: 'none',
                       fontWeight: '600',
@@ -257,7 +283,7 @@ export default function Applications() {
                     background: badge.bg,
                     color: badge.text,
                     fontWeight: '700',
-                    fontSize: '13px',
+                    fontSize: '15px',
                     cursor: 'pointer',
                     outline: 'none',
                   }}
@@ -268,12 +294,35 @@ export default function Applications() {
                     </option>
                   ))}
                 </select>
+
+                <button
+                  type="button"
+                  aria-label={`Delete ${app.jobTitle} from tracker`}
+                  onClick={() => handleDeleteApplication(app.id)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    padding: '7px 10px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(248, 113, 113, 0.4)',
+                    background: 'rgba(127, 29, 29, 0.2)',
+                    color: '#fca5a5',
+                    fontWeight: '700',
+                    fontSize: '15px',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Trash2 size={15} /> Delete
+                </button>
               </div>
             </div>
           );
         })}
         {!loading && !error && applications.length === 0 && (
-          <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '14px' }}>
+          <div className="ai-card" style={{ padding: '20px', color: '#b0bdcf', fontSize: '16px' }}>
             No applications tracked yet. Save a job or add an application to get started.
           </div>
         )}
