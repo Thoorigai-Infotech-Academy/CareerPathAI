@@ -52,7 +52,7 @@ export default function Layout({ user, onLogout, children }) {
             <img
               src={careerPathLogo}
               alt="CareerPath AI logo"
-              style={{ width: '36px', height: '36px', borderRadius: '9px', objectFit: 'cover', boxShadow: '0 0 16px rgba(103, 232, 249, 0.35)' }}
+              style={{ width: '36px', height: '36px', objectFit: 'contain', boxShadow: '0 0 16px rgba(103, 232, 249, 0.35)' }}
             />
             <span style={{ fontSize: '19px', fontWeight: '700', background: 'linear-gradient(90deg, #f8fafc, #67e8f9)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               CareerPath AI

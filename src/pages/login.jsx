@@ -153,8 +153,7 @@ export default function Login({ onLogin, authError = '' }) {
             width: '54px',
             height: '54px',
             margin: '0 auto 18px',
-            borderRadius: '14px',
-            objectFit: 'cover',
+            objectFit: 'contain',
             boxShadow: '0 0 24px rgba(139, 171, 176, 0.28)',
           }}
         />
