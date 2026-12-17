@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useDeferredValue, useMemo } from 'react';
-import { CheckCircle2, AlertCircle, BookOpen, ChevronDown, ExternalLink, Search, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, BookOpen, ChevronDown, ExternalLink, Search, Target, X } from 'lucide-react';
+import BrandIcon from '../components/BrandIcon';
 import './Learning.css';
 import {
   clearTargetRoleSearch,
@@ -217,7 +218,8 @@ export default function Learning() {
     <div style={{ maxWidth: '940px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px', marginBottom: '22px' }}>
         <div>
-          <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+            <BrandIcon Icon={Target} colors={['#22d3ee', '#14b8a6']} size={25} />
             Skill Gaps & Learning Plan
           </h1>
           <p style={{ color: '#b0bdcf', fontSize: '16px' }}>
@@ -240,7 +242,7 @@ export default function Learning() {
               className={`learning-role-search${suggestionsOpen ? ' is-open' : ''}`}
               style={{ position: 'relative' }}
             >
-              <Search size={16} aria-hidden="true" />
+              <Search size={16} color="#06b6d4" aria-hidden="true" />
               <input
                 type="search"
                 value={roleSearchValue}
@@ -273,7 +275,7 @@ export default function Learning() {
                     setSuggestionsOpen(true);
                     setActiveSuggestionIndex(0);
                   }}
-                ><X size={14} /></button>
+                ><X size={14} color="#f43f5e" /></button>
               )}
               <button
                 type="button"
@@ -281,7 +283,7 @@ export default function Learning() {
                 aria-label={suggestionsOpen ? 'Close target job suggestions' : 'Open target job suggestions'}
                 aria-expanded={suggestionsOpen}
                 onClick={() => setSuggestionsOpen((open) => !open)}
-              ><ChevronDown size={16} /></button>
+              ><ChevronDown size={16} color="#06b6d4" /></button>
               {suggestionsOpen && (
                 <div
                   id="learning-role-suggestions"
@@ -376,7 +378,7 @@ export default function Learning() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '26px' }}>
         <div className="ai-card" style={{ padding: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#6ee7b7', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <CheckCircle2 size={17} /> Skills Already Present
+            <CheckCircle2 size={17} color="#10b981" /> Skills Already Present
           </h3>
           <div id="present-skills-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {presentSkills.length > 0 ? (
@@ -406,7 +408,7 @@ export default function Learning() {
 
         <div className="ai-card" style={{ padding: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#f9a8d4', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <AlertCircle size={17} /> Missing & Priority Skills
+            <AlertCircle size={17} color="#f43f5e" /> Missing & Priority Skills
           </h3>
           <div id="missing-skills-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {missingSkills.length > 0 ? (
@@ -459,7 +461,7 @@ export default function Learning() {
             <div key={item.skill} className="ai-card" style={{ padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                 <span style={{ fontSize: '17px', fontWeight: '700', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <BookOpen size={17} color="#67e8f9" /> {item.skill}
+                  <BookOpen size={17} color="#06b6d4" /> {item.skill}
                 </span>
                 {item.priority && (
                   <span style={{ background: 'rgba(99, 102, 241, 0.22)', border: '1px solid rgba(99, 102, 241, 0.45)', color: '#a5b4fc', padding: '4px 11px', borderRadius: '999px', fontSize: '14px', fontWeight: '700' }}>
@@ -492,7 +494,7 @@ export default function Learning() {
                         className="ai-btn-secondary"
                         style={{ textDecoration: 'none', fontSize: '14px', padding: '5px 10px' }}
                       >
-                        {label} <ExternalLink size={12} />
+                        {label} <ExternalLink size={12} color="#06b6d4" />
                       </a>
                     ) : null;
                   })}

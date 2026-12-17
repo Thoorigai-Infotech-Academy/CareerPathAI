@@ -5,15 +5,19 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Briefcase,
+  Activity,
   CheckCircle2,
   ClipboardList,
   ExternalLink,
   FileCheck2,
   FileText,
+  Gauge,
+  RefreshCw,
   Sparkles,
   Target,
   X,
 } from 'lucide-react';
+import BrandIcon from '../components/BrandIcon';
 import {
   careerApi,
   getCurrentUserId,
@@ -416,8 +420,10 @@ export default function Dashboard({ user }) {
       title: 'Resume Status',
       value: data.resumeStatus,
       sub: data.skillsCount > 0 ? `${data.skillsCount} skills extracted` : 'Upload resume to extract',
-      color: '#67e8f9',
+      color: '#10b981',
       icon: FileCheck2,
+      iconAccent: RefreshCw,
+      iconColors: ['#10b981', '#34d399'],
       to: data.resumeStatus === 'Not Uploaded' ? '/resume' : '/analysis',
     },
     {
@@ -428,8 +434,10 @@ export default function Dashboard({ user }) {
           ? 'Upload a resume to get scored'
           : 'Analyze resume to see score'
         : `${resumeAtsScore >= 80 ? 'High' : resumeAtsScore >= 60 ? 'Moderate' : 'Needs Improvement'} ATS readiness`,
-      color: '#67e8f9',
-      icon: FileText,
+      color: '#3b82f6',
+      icon: Gauge,
+      iconAccent: Activity,
+      iconColors: ['#38bdf8', '#d946ef'],
       to: '/analysis',
     },
     {
@@ -442,8 +450,10 @@ export default function Dashboard({ user }) {
           : topJob?.skillScore !== null && topJob?.skillScore !== undefined
             ? `Top skill match: ${Math.round(topJob.skillScore)}%`
             : 'Match scores unavailable',
-      color: '#a5b4fc',
+      color: '#f59e0b',
       icon: Briefcase,
+      iconAccent: Sparkles,
+      iconColors: ['#fbbf24', '#6366f1'],
       to: '/jobs',
     },
     {
@@ -452,16 +462,20 @@ export default function Dashboard({ user }) {
       sub: data.priorityGaps.length > 0
         ? data.priorityGaps.join(', ')
         : data.skillGapLoaded ? 'No gaps detected' : 'No skill gap data yet',
-      color: '#f9a8d4',
+      color: '#f43f5e',
       icon: Target,
+      iconAccent: Activity,
+      iconColors: ['#fb7185', '#f43f5e'],
       to: '/learning',
     },
     {
       title: 'Applications',
       value: `${data.applicationsCount} Tracked`,
       sub: 'Active status tracker',
-      color: '#6ee7b7',
+      color: '#06b6d4',
       icon: ClipboardList,
+      iconAccent: CheckCircle2,
+      iconColors: ['#8b5cf6', '#f59e0b', '#22d3ee'],
       to: '/applications',
     },
   ];
@@ -485,16 +499,16 @@ export default function Dashboard({ user }) {
         </div>
       )}
 
-      {/* Top 4 KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-        {stats.map(({ title, value, sub, color, icon: Icon, to }) => (
-          <Link key={title} to={to} className="ai-card" style={{ textDecoration: 'none', padding: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '15px', fontWeight: '600', color: '#b0bdcf' }}>{title}</span>
-              <Icon size={18} color={color} />
+      {/* Dashboard KPI Cards */}
+      <div className="dashboard-kpi-grid">
+        {stats.map(({ title, value, sub, color, icon: Icon, iconAccent: AccentIcon, iconColors, to }) => (
+          <Link key={title} to={to} className="ai-card dashboard-kpi-card">
+            <div className="dashboard-kpi-heading">
+              <span className="dashboard-kpi-title">{title}</span>
+              <BrandIcon Icon={Icon} AccentIcon={AccentIcon} colors={iconColors} size={26} badgeSize={48} className="dashboard-kpi-brand-icon" />
             </div>
-            <div style={{ fontSize: '26px', fontWeight: '700', color }}>{value}</div>
-            <div style={{ fontSize: '14px', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div className="dashboard-kpi-value" style={{ color }}>{value}</div>
+            <div className="dashboard-kpi-sub">
               <span>{sub}</span>
               <ArrowRight size={13} color={color} />
             </div>
@@ -506,7 +520,7 @@ export default function Dashboard({ user }) {
         <article className="ai-card dashboard-active-job">
           <div className="dashboard-section-heading">
             <div>
-              <span className="dashboard-eyebrow"><Sparkles size={14} /> Active Job</span>
+              <span className="dashboard-eyebrow"><BrandIcon Icon={Sparkles} colors={['#fbbf24', '#f97316']} size={22} /> Active Job</span>
               {topJob ? (
                 <>
                   <h2>{topJob.title}</h2>
@@ -563,7 +577,7 @@ export default function Dashboard({ user }) {
 
               <div className="dashboard-match-columns">
                 <section className="dashboard-match-block">
-                  <h3><CheckCircle2 size={14} /> Matched Skills</h3>
+                  <h3><BrandIcon Icon={CheckCircle2} colors={['#10b981', '#34d399']} size={22} /> Matched Skills</h3>
                   <div className="dashboard-skill-pills">
                     {topJob.matchingSkills.length
                       ? topJob.matchingSkills.map((skill) => (
@@ -573,7 +587,7 @@ export default function Dashboard({ user }) {
                   </div>
                 </section>
                 <section className="dashboard-match-block">
-                  <h3><X size={14} /> Missing / Partial</h3>
+                  <h3><BrandIcon Icon={X} colors={['#fb7185', '#f43f5e']} size={22} /> Missing / Partial</h3>
                   <div className="dashboard-skill-pills">
                     {topJob.partialSkills.map((skill) => (
                       <span className="partial" key={`partial-${skill}`}>{skill} · Partial</span>
@@ -589,7 +603,7 @@ export default function Dashboard({ user }) {
               </div>
 
               <div className="dashboard-insight">
-                <h3><Sparkles size={14} /> Evidence-based Insight</h3>
+                <h3><BrandIcon Icon={Sparkles} colors={['#8b5cf6', '#d946ef']} size={22} /> Evidence-based Insight</h3>
                 <p>
                   {topJob.aiInsight
                     || `Evidence-based insight: ${topJob.matchingSkills.length} required skills matched and ${topJob.missingSkills.length} missing. ${
@@ -615,7 +629,7 @@ export default function Dashboard({ user }) {
               </div>
 
               <div className="dashboard-projects">
-                <h3><BadgeCheck size={14} /> Verified Projects</h3>
+                <h3><BrandIcon Icon={BadgeCheck} colors={['#fbbf24', '#f97316']} size={22} /> Verified Projects</h3>
                 {data.projects.length ? (
                   <ul>
                     {data.projects.slice(0, 3).map((project) => (
@@ -624,7 +638,7 @@ export default function Dashboard({ user }) {
                         <div>
                           {project.links.map((link) => (
                             <a href={link.url} key={link.url} target="_blank" rel="noopener noreferrer">
-                              {link.label} <ExternalLink size={11} />
+                              {link.label} <ExternalLink size={11} color="#3b82f6" />
                             </a>
                           ))}
                         </div>
@@ -639,11 +653,11 @@ export default function Dashboard({ user }) {
 
               {showJobDescription && (
                 <div className="dashboard-job-description">
-                  <h3><FileText size={14} /> Job Description</h3>
+                  <h3><BrandIcon Icon={FileText} colors={['#38bdf8', '#6366f1']} size={22} /> Job Description</h3>
                   <p>{topJob.description || 'No job description was provided.'}</p>
                   {topJob.sourceUrl && (
                     <a href={topJob.sourceUrl} target="_blank" rel="noopener noreferrer">
-                      Open original listing <ArrowUpRight size={12} />
+                      Open original listing <ArrowUpRight size={12} color="#3b82f6" />
                     </a>
                   )}
                 </div>
@@ -671,10 +685,10 @@ export default function Dashboard({ user }) {
                     onClick={() => setShowJobDescription((visible) => !visible)}
                     aria-expanded={showJobDescription}
                   >
-                    <FileText size={13} /> {showJobDescription ? 'Hide Job Description' : 'View Job Description'}
+                    <FileText size={13} color="#3b82f6" /> {showJobDescription ? 'Hide Job Description' : 'View Job Description'}
                   </button>
                   <Link to="/improve" className="dashboard-optimize-button">
-                    <Sparkles size={13} /> Optimize Resume for 100%
+                    <BrandIcon Icon={Sparkles} colors={['#fbbf24', '#a855f7']} size={17} /> Optimize Resume for 100%
                   </Link>
                 </div>
                 {applyFeedback && <p className="dashboard-apply-feedback" role="status">{applyFeedback}</p>}
@@ -683,7 +697,7 @@ export default function Dashboard({ user }) {
           ) : (
             <div className="dashboard-empty-job">
               <p>No active job match is available yet.</p>
-              <Link to="/jobs">Explore job opportunities <ArrowRight size={13} /></Link>
+              <Link to="/jobs">Explore job opportunities <ArrowRight size={13} color="#f59e0b" /></Link>
             </div>
           )}
         </article>
@@ -694,7 +708,7 @@ export default function Dashboard({ user }) {
               <h2>Best-Matched Job Opportunities</h2>
               <p>ATS scores use multiple available evidence dimensions; skill-only matches are not labeled ATS.</p>
             </div>
-            <Link to="/jobs">View all <ArrowRight size={13} /></Link>
+            <Link to="/jobs">View all <ArrowRight size={13} color="#f59e0b" /></Link>
           </div>
 
           {data.jobs.length ? (

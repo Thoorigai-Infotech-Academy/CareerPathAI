@@ -231,7 +231,7 @@ export default function Profile({ user }) {
                     opacity: deletingSkillId === skill.id ? 0.55 : 1,
                   }}
                 >
-                  {deletingSkillId === skill.id ? '…' : <X size={14} />}
+                  {deletingSkillId === skill.id ? '…' : <X size={14} color="#f43f5e" />}
                 </button>
               </span>
             )) : <span style={{ fontSize: '15px', color: '#94a3b8' }}>No saved skills yet.</span>}
@@ -247,14 +247,14 @@ export default function Profile({ user }) {
               className="ai-input"
             />
             <button type="button" onClick={addSkill} className="ai-btn-secondary">
-              <Plus size={15} /> Add
+              <Plus size={15} color="#06b6d4" /> Add
             </button>
           </div>
         </div>
 
         {savedMsg && (
           <div style={{ marginBottom: '14px', color: '#6ee7b7', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}>
-            <CheckCircle2 size={16} /> {savedMsg}
+            <CheckCircle2 size={16} color="#10b981" /> {savedMsg}
           </div>
         )}
 
@@ -265,7 +265,7 @@ export default function Profile({ user }) {
         )}
 
         <button type="submit" disabled={analyzing} className="ai-btn-primary">
-          <GitBranch size={16} /> {analyzing ? 'Analyzing Profile...' : 'Save & Analyze Profile'}
+          <GitBranch size={16} color="#8b5cf6" /> {analyzing ? 'Analyzing Profile...' : 'Save & Analyze Profile'}
         </button>
       </form>
 

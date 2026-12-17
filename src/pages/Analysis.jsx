@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
+  BarChart3,
   Briefcase,
   CheckCircle2,
   Edit3,
@@ -14,6 +15,7 @@ import {
   UserRound,
   Wrench,
 } from 'lucide-react';
+import BrandIcon from '../components/BrandIcon';
 import {
   careerApi,
   getCurrentUserId,
@@ -102,11 +104,11 @@ const mapBackendData = (parsed = {}, aiData = null) => {
   };
 };
 
-function AnalysisLinksCard({ title, icon: Icon, links, emptyText, actionLabel }) {
+function AnalysisLinksCard({ title, icon: Icon, iconColors, links, emptyText, actionLabel }) {
   return (
     <article className="ai-card analysis-info-card">
       <h2 className="analysis-card-title">
-        <Icon size={16} aria-hidden="true" />
+        <BrandIcon Icon={Icon} colors={iconColors} size={19} />
         {title}
       </h2>
       {links.length ? (
@@ -124,7 +126,7 @@ function AnalysisLinksCard({ title, icon: Icon, links, emptyText, actionLabel })
                 rel="noopener noreferrer"
                 aria-label={`${actionLabel}: ${link.label}`}
               >
-                {actionLabel} <ExternalLink size={12} aria-hidden="true" />
+                {actionLabel} <ExternalLink size={12} color="#3b82f6" aria-hidden="true" />
               </a>
             </li>
           ))}
@@ -254,7 +256,7 @@ export default function Analysis() {
     <section className="analysis-page">
       <header className="analysis-header">
         <div>
-          <h1>Resume Analysis</h1>
+          <h1><BrandIcon Icon={BarChart3} colors={['#8b5cf6', '#d946ef']} size={25} /> Resume Analysis</h1>
           <p>
             {loading
               ? 'Loading extracted resume data...'
@@ -263,16 +265,16 @@ export default function Analysis() {
         </div>
         <div className="analysis-header-actions">
           <button type="button" onClick={handleRunGeminiAI} disabled={runningAi} className="ai-btn-primary">
-            <RefreshCw size={15} className={runningAi ? 'analysis-spinning' : ''} />
+            <BrandIcon Icon={RefreshCw} colors={['#8b5cf6', '#d946ef']} size={18} className={runningAi ? 'analysis-spinning' : ''} />
             {runningAi ? 'Running Gemini AI...' : 'Run Gemini AI Analysis'}
           </button>
           {!editing ? (
             <button type="button" onClick={() => setEditing(true)} className="ai-btn-secondary">
-              <Edit3 size={15} /> Correct Extracted Details
+              <BrandIcon Icon={Edit3} colors={['#8b5cf6', '#d946ef']} size={18} /> Correct Extracted Details
             </button>
           ) : (
             <button type="button" onClick={handleSaveCorrections} className="ai-btn-primary">
-              <Save size={15} /> Save & Re-Analyze
+              <BrandIcon Icon={Save} colors={['#10b981', '#34d399']} size={18} /> Save & Re-Analyze
             </button>
           )}
         </div>
@@ -282,7 +284,7 @@ export default function Analysis() {
 
       <div className="analysis-dashboard-grid">
         <article className="ai-card analysis-info-card">
-          <h2 className="analysis-card-title"><GraduationCap size={16} /> Education</h2>
+          <h2 className="analysis-card-title"><BrandIcon Icon={GraduationCap} colors={['#8b5cf6', '#d946ef']} size={19} /> Education</h2>
           {candidate.education.length ? candidate.education.map((education, index) => (
             <div className="analysis-entry" key={`${education.degree}-${index}`}>
               <strong>{education.degree || 'Education'}</strong>
@@ -294,7 +296,7 @@ export default function Analysis() {
         </article>
 
         <article className="ai-card analysis-info-card">
-          <h2 className="analysis-card-title"><Briefcase size={16} /> Experience & Certifications</h2>
+          <h2 className="analysis-card-title"><BrandIcon Icon={Briefcase} colors={['#8b5cf6', '#6366f1']} size={19} /> Experience & Certifications</h2>
           {candidate.experience.length ? candidate.experience.map((experience, index) => (
             <div className="analysis-entry" key={`${experience.role}-${index}`}>
               <strong>{experience.role || 'Experience'}</strong>
@@ -314,7 +316,7 @@ export default function Analysis() {
         </article>
 
         <article className="ai-card analysis-info-card">
-          <h2 className="analysis-card-title"><FolderKanban size={16} /> Projects</h2>
+          <h2 className="analysis-card-title"><BrandIcon Icon={FolderKanban} colors={['#22d3ee', '#6366f1']} size={19} /> Projects</h2>
           {editing ? (
             <textarea
               rows={4}
@@ -341,7 +343,7 @@ export default function Analysis() {
                           rel="noopener noreferrer"
                           className="analysis-link-button"
                         >
-                          {link.label} <ExternalLink size={12} />
+                          {link.label} <ExternalLink size={12} color="#3b82f6" />
                         </a>
                       ))}
                     </div>
@@ -353,7 +355,7 @@ export default function Analysis() {
         </article>
 
         <article className="ai-card analysis-info-card">
-          <h2 className="analysis-card-title"><Wrench size={16} /> Extracted Skills</h2>
+          <h2 className="analysis-card-title"><BrandIcon Icon={Wrench} colors={['#38bdf8', '#6366f1']} size={19} /> Extracted Skills</h2>
           {editing ? (
             <textarea
               rows={4}
@@ -374,6 +376,7 @@ export default function Analysis() {
         <AnalysisLinksCard
           title="Profile Links"
           icon={UserRound}
+          iconColors={['#d946ef', '#8b5cf6']}
           links={analysis.profileLinks}
           emptyText="No profile links found."
           actionLabel="Visit"
@@ -382,6 +385,7 @@ export default function Analysis() {
         <AnalysisLinksCard
           title="Verified Certificate Links"
           icon={BadgeCheck}
+          iconColors={['#10b981', '#34d399']}
           links={analysis.certificateLinks}
           emptyText="No certificate verification links found."
           actionLabel="Verify"
@@ -389,14 +393,14 @@ export default function Analysis() {
 
         <article className="ai-card analysis-info-card analysis-assessment-card">
           <div className="analysis-assessment-header">
-            <h2 className="analysis-card-title"><Sparkles size={16} /> AI Profile Assessment</h2>
+            <h2 className="analysis-card-title"><BrandIcon Icon={Sparkles} colors={['#d946ef', '#8b5cf6']} size={19} /> AI Profile Assessment</h2>
             <span className="analysis-ats-badge">
               ATS {analysis.atsScore === null ? '—' : `${analysis.atsScore}/100`}
             </span>
           </div>
           <div className="analysis-assessment-grid">
             <section className="analysis-assessment-panel strengths-panel">
-              <h3><CheckCircle2 size={14} /> Key Strengths</h3>
+              <h3><BrandIcon Icon={CheckCircle2} colors={['#10b981', '#34d399']} size={17} /> Key Strengths</h3>
               <ul>
                 {analysis.strengths.length
                   ? analysis.strengths.map((strength, index) => <li key={`${strength}-${index}`}>{strength}</li>)
@@ -404,7 +408,7 @@ export default function Analysis() {
               </ul>
             </section>
             <section className="analysis-assessment-panel missing-panel">
-              <h3><AlertTriangle size={14} /> Missing Information</h3>
+              <h3><BrandIcon Icon={AlertTriangle} colors={['#fb7185', '#f43f5e']} size={17} /> Missing Information</h3>
               <ul>
                 {analysis.missingInfo.length
                   ? analysis.missingInfo.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)
@@ -426,7 +430,7 @@ export default function Analysis() {
         </article>
 
         <article className="ai-card analysis-info-card analysis-roles-card">
-          <h2 className="analysis-card-title"><UserRound size={16} /> Suggested Roles</h2>
+          <h2 className="analysis-card-title"><BrandIcon Icon={UserRound} colors={['#8b5cf6', '#d946ef']} size={19} /> Suggested Roles</h2>
           {analysis.roleCategories.length ? (
             <div className="analysis-role-list">
               {analysis.roleCategories.map((role) => <span key={role}>{role}</span>)}

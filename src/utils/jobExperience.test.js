@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getExperienceLevelForYears,
   jobMatchesExperienceFilters,
+  jobMatchesExperienceRange,
   parseExperienceRange,
   selectExperienceLevel,
 } from './jobExperience.js';
@@ -35,6 +36,14 @@ test('slider range uses interval overlap and composes with selected bands', () =
   assert.equal(jobMatchesExperienceFilters('5+ years', ['senior'], 4), false);
   assert.equal(jobMatchesExperienceFilters('Not specified', ['entry'], null), false);
   assert.equal(jobMatchesExperienceFilters(null, [], null), true);
+});
+
+test('pre-parsed experience ranges support the same level and slider filters', () => {
+  const range = parseExperienceRange('Estimated from role title: 2-5 years');
+  assert.equal(jobMatchesExperienceRange(range, ['mid'], 4), true);
+  assert.equal(jobMatchesExperienceRange(range, ['lead'], 4), false);
+  assert.equal(jobMatchesExperienceRange(null, [], null), true);
+  assert.equal(jobMatchesExperienceRange(null, ['entry'], null), false);
 });
 
 test('experience level is exclusive, can be cleared, and tracks slider bands', () => {

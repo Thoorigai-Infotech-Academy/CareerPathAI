@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileUp, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
+import { Activity, FileUp, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
+import BrandIcon from '../components/BrandIcon';
 import {
   careerApi,
   getCurrentUserId,
@@ -18,6 +19,9 @@ export default function ResumeUpload() {
   const navigate = useNavigate();
   const userId = getCurrentUserId();
   const [currentResume, setCurrentResume] = useState(() => getStoredResumeMetadata(userId));
+  const [parsedResumeData, setParsedResumeData] = useState(
+    () => getUserCachedData(userId, 'resumeAnalysis')?.analysis || null,
+  );
   const [cachedStepperState, setCachedStepperState] = useState(() => {
     const cached = getUserCachedData(userId, RESUME_UPLOAD_STEPPER_CACHE_KEY);
     return cached && cached.completed === true ? cached : null;
@@ -69,6 +73,7 @@ export default function ResumeUpload() {
       setError('File size exceeds 10 MB limit.');
       return;
     }
+    setParsedResumeData(null);
     setFile(selected);
   };
 
@@ -128,7 +133,9 @@ export default function ResumeUpload() {
       // 2. Parse resume & save extracted skills
       setProgress(65);
       setStatusText('Extracting skills and sections...');
-      await careerApi.analyzeResume(resumeId);
+      const analysisResponse = await careerApi.analyzeResume(resumeId);
+      const parsedData = analysisResponse.data?.analysis;
+      setParsedResumeData(parsedData && typeof parsedData === 'object' ? parsedData : null);
 
       setProgress(90);
       setStatusText('Saving skills to your profile...');
@@ -189,55 +196,77 @@ export default function ResumeUpload() {
   const processingProgress = processingComplete
     ? cachedStepperState?.progress || 100
     : uploading ? progress : file ? 25 : 0;
+  const telemetryStatus = error
+    ? 'Needs attention'
+    : processingComplete ? 'Complete'
+      : uploading ? 'Processing'
+        : 'Ready';
+  const telemetryReadiness = error && !uploading ? 0 : uploading ? progress : 100;
+  const parsedSectionKeys = ['education', 'experience', 'projects', 'certifications', 'skills'];
+  const recognizedSectionCount = parsedResumeData
+    ? parsedSectionKeys.filter((key) => Array.isArray(parsedResumeData[key]) && parsedResumeData[key].length > 0).length
+    : null;
+  const parsedSkillCount = Array.isArray(parsedResumeData?.skills) ? parsedResumeData.skills.length : null;
+  const parsedExperienceCount = Array.isArray(parsedResumeData?.experience)
+    ? parsedResumeData.experience.length
+    : null;
+  const parsingActive = uploading && statusText.includes('Extracting');
+  const skillSyncActive = uploading && statusText.includes('Saving skills');
+  const telemetryStages = processingComplete
+    ? [
+        recognizedSectionCount === null ? 100 : Math.round((recognizedSectionCount / parsedSectionKeys.length) * 100),
+        parsedSkillCount === null ? 100 : parsedSkillCount > 0 ? 100 : 0,
+        parsedExperienceCount === null ? 100 : parsedExperienceCount > 0 ? 100 : 0,
+      ]
+    : [
+        recognizedSectionCount !== null
+          ? Math.round((recognizedSectionCount / parsedSectionKeys.length) * 100)
+          : cachedStepperState?.steps?.textExtracted ? 100 : parsingActive ? Math.min(progress, 95) : 0,
+        parsedSkillCount !== null
+          ? parsedSkillCount > 0 ? 100 : 0
+          : cachedStepperState?.steps?.skillsScored ? 100 : skillSyncActive ? Math.min(progress, 95) : 0,
+        parsedExperienceCount !== null
+          ? parsedExperienceCount > 0 ? 100 : 0
+          : cachedStepperState?.steps?.jobMatchReady ? 100 : skillSyncActive ? Math.min(progress, 95) : 0,
+      ];
+  const telemetryFileName = file?.name || currentResume?.filename || '';
+  const telemetryFileType = telemetryFileName.match(/\.([^.]+)$/)?.[1]?.toUpperCase() || '—';
 
   return (
     <div className="resume-upload-page">
-      <h1 style={{ fontSize: '26px', fontWeight: '700', marginBottom: '6px' }}>Upload Resume</h1>
-      <p style={{ color: '#b0bdcf', marginBottom: '24px', fontSize: '16px' }}>
+      <h1 className="resume-upload-title">
+        <BrandIcon Icon={FileUp} colors={['#10b981', '#34d399']} size={24} />
+        Upload Resume
+      </h1>
+      <p className="resume-upload-description">
         Upload a PDF or DOCX resume to extract education, experience, projects, certifications, and skills.
       </p>
 
       {currentResume?.filename && (
         <div
-          style={{
-            marginBottom: '16px',
-            padding: '12px 14px',
-            background: 'rgba(99, 102, 241, 0.16)',
-            border: '1px solid rgba(99, 102, 241, 0.35)',
-            borderRadius: '10px',
-            color: '#cbd5e1',
-            fontSize: '16px',
-            overflowWrap: 'anywhere',
-          }}
+          className="resume-upload-current"
         >
-          Current Resume: <strong style={{ color: '#67e8f9' }}>{currentResume.filename}</strong>
+          Current Resume: <strong>{currentResume.filename}</strong>
         </div>
       )}
 
       <div className="resume-upload-grid">
-        <form onSubmit={handleUpload} className="ai-card" style={{ padding: '28px' }}>
+        <form onSubmit={handleUpload} className="ai-card resume-upload-form">
           <div className={`orbit ${uploading ? 'orbit-active' : ''}`}>
             <div>
               {uploading && <div className="scan" />}
-              <label
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  border: '2px dashed rgba(34, 211, 238, 0.45)',
-                  borderRadius: '14px',
-                  padding: '40px 20px',
-                  cursor: 'pointer',
-                  background: 'rgba(15, 23, 42, 0.6)',
-                  textAlign: 'center',
-                }}
-              >
-                <FileUp size={36} color="#67e8f9" style={{ marginBottom: '12px' }} />
-                <span style={{ fontWeight: '600', fontSize: '16px', color: '#f8fafc' }}>
+              <label className="resume-upload-dropzone">
+                <BrandIcon
+                  Icon={FileUp}
+                  colors={['#10b981', '#34d399']}
+                  size={30}
+                  badgeSize={48}
+                  className="resume-upload-brand-icon"
+                />
+                <span className="resume-upload-dropzone-title">
                   Click to select your resume (PDF or DOCX)
                 </span>
-                <span style={{ fontSize: '15px', color: '#b0bdcf', marginTop: '4px' }}>
+                <span className="resume-upload-dropzone-hint">
                   Maximum file size: 10 MB
                 </span>
                 <input type="file" accept=".pdf,.docx" onChange={handleFileChange} style={{ display: 'none' }} />
@@ -246,35 +275,35 @@ export default function ResumeUpload() {
           </div>
 
           {file && (
-            <div style={{ marginTop: '16px', padding: '12px 14px', background: 'rgba(99, 102, 241, 0.16)', border: '1px solid rgba(99, 102, 241, 0.35)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '16px' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600', color: '#67e8f9' }}>
-                <FileText size={16} /> {file.name}
+            <div className="resume-upload-file">
+              <span className="resume-upload-file-name">
+                <FileText size={16} color="#3b82f6" /> {file.name}
               </span>
-              <span style={{ color: '#b0bdcf', fontSize: '14px' }}>{(file.size / 1024).toFixed(1)} KB</span>
+              <span className="resume-upload-file-size">{(file.size / 1024).toFixed(1)} KB</span>
             </div>
           )}
 
           {uploading && (
-            <div style={{ marginTop: '16px' }}>
-              <div style={{ fontSize: '15px', color: '#b0bdcf', marginBottom: '6px' }}>
+            <div className="resume-upload-transfer">
+              <div className="resume-upload-transfer-label">
                 {statusText || 'Uploading & parsing...'} {progress}%
               </div>
-              <div style={{ width: '100%', height: '8px', background: '#1e293b', borderRadius: '999px', overflow: 'hidden' }}>
-                <div style={{ width: `${progress}%`, height: '100%', background: 'linear-gradient(90deg, #6366f1, #67e8f9)', transition: 'width 0.3s' }} />
+              <div className="resume-upload-transfer-track">
+                <div style={{ width: `${progress}%` }} />
               </div>
             </div>
           )}
 
           {error && (
-            <div style={{ marginTop: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <AlertCircle size={16} /> {error}
+            <div className="resume-upload-message is-error">
+              <AlertCircle size={16} color="#ef4444" /> {error}
             </div>
           )}
 
           {success && (
-            <div style={{ marginTop: '16px', padding: '14px', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', color: '#6ee7b7', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600' }}>
-                <CheckCircle2 size={18} /> Resume uploaded & parsed successfully!
+            <div className="resume-upload-message is-success">
+              <span>
+                <CheckCircle2 size={18} color="#10b981" /> Resume uploaded & parsed successfully!
               </span>
               <button type="button" onClick={() => navigate('/analysis')} className="ai-btn-primary">
                 View Resume Analysis →
@@ -282,11 +311,94 @@ export default function ResumeUpload() {
             </div>
           )}
 
-          <div style={{ marginTop: '20px' }}>
+          <div className="resume-upload-submit">
             <button type="submit" disabled={uploading} className="ai-btn-primary">
               {uploading ? 'Processing...' : 'Upload & Parse Resume'}
             </button>
           </div>
+
+          <article className="resume-telemetry-card" aria-label="AI Resume Parsing Telemetry">
+            <div className="resume-telemetry-heading">
+              <div className="resume-telemetry-title">
+                <BrandIcon Icon={Activity} colors={['#22d3ee', '#6366f1']} size={20} />
+                <h2>AI Resume Parsing Telemetry</h2>
+              </div>
+              <span className={`resume-telemetry-status${telemetryStatus === 'Needs attention' ? ' is-warning' : ''}`}>
+                <span aria-hidden="true" />
+                Live Status: {telemetryStatus}
+              </span>
+            </div>
+
+            <div className="resume-telemetry-main">
+              <div
+                className="resume-readiness-ring"
+                role="progressbar"
+                aria-label="Resume parsing readiness"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={telemetryReadiness}
+                style={{ '--resume-readiness': `${telemetryReadiness}%` }}
+              >
+                <span>{telemetryReadiness}%</span>
+                <small>{uploading ? 'ACTIVE' : error ? 'CHECK' : 'READY'}</small>
+              </div>
+              <div className="resume-telemetry-metrics">
+                {[
+                  'Section Recognition',
+                  'Semantic Skill Extraction',
+                  'Context & Experience Mapping',
+                ].map((label, index) => (
+                  <div className="resume-telemetry-metric" key={label}>
+                    <div className="resume-telemetry-metric-label">
+                      <span>{label}</span>
+                      <span>{telemetryStages[index]}%</span>
+                    </div>
+                    <div
+                      className="resume-telemetry-track"
+                      role="progressbar"
+                      aria-label={label}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-valuenow={telemetryStages[index]}
+                    >
+                      <span style={{ width: `${telemetryStages[index]}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="resume-telemetry-summary">
+              <div>
+                <span>Source</span>
+                <strong>{telemetryFileName ? telemetryFileType : 'Awaiting file'}</strong>
+              </div>
+              <div>
+                <span>Sections</span>
+                <strong>
+                  {recognizedSectionCount !== null
+                    ? `${recognizedSectionCount}/${parsedSectionKeys.length} found`
+                    : cachedStepperState?.steps?.textExtracted ? 'Recognized' : uploading ? 'In progress' : 'Ready'}
+                </strong>
+              </div>
+              <div>
+                <span>Skills</span>
+                <strong>
+                  {parsedSkillCount !== null
+                    ? `${parsedSkillCount} found`
+                    : cachedStepperState?.steps?.skillsScored || success ? 'Synced' : uploading ? 'Pending' : 'Ready'}
+                </strong>
+              </div>
+              <div>
+                <span>Experience</span>
+                <strong>
+                  {parsedExperienceCount !== null
+                    ? `${parsedExperienceCount} found`
+                    : cachedStepperState?.steps?.jobMatchReady ? 'Mapped' : uploading ? 'Pending' : 'Ready'}
+                </strong>
+              </div>
+            </div>
+          </article>
         </form>
 
         <aside className="resume-processing-card" aria-label="AI resume processing progress">
@@ -296,7 +408,7 @@ export default function ResumeUpload() {
               <h2>AI Resume Analysis</h2>
               {processingFileName && (
                 <span className="resume-progress-file">
-                  <FileText size={14} aria-hidden="true" />
+                  <FileText size={14} color="#3b82f6" aria-hidden="true" />
                   <span>{processingFileName}</span>
                 </span>
               )}
@@ -320,7 +432,7 @@ export default function ResumeUpload() {
                 className={`resume-processing-step${step.complete ? ' is-complete' : ''}${step.active ? ' is-active' : ''}`}
               >
                 <span className="resume-step-marker" aria-hidden="true">
-                  {step.complete ? <CheckCircle2 size={20} /> : <span className="resume-step-dot" />}
+                  {step.complete ? <CheckCircle2 size={20} color="#10b981" /> : <span className="resume-step-dot" />}
                 </span>
                 <span className="resume-step-copy">
                   <span className="resume-step-title">{step.label}</span>

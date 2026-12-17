@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { ClipboardList, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import BrandIcon from '../components/BrandIcon';
 import {
   careerApi,
   getCurrentUserId,
@@ -192,7 +193,8 @@ export default function Applications() {
 
   return (
     <div style={{ maxWidth: '940px' }}>
-      <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+      <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+        <BrandIcon Icon={ClipboardList} colors={['#fb923c', '#f59e0b']} size={25} />
         Application Tracker
       </h1>
       <p style={{ color: '#b0bdcf', marginBottom: '22px', fontSize: '16px' }}>
@@ -242,7 +244,7 @@ export default function Applications() {
           className="ai-input"
         />
         <button type="submit" disabled={submitting} className="ai-btn-primary">
-          <Plus size={16} /> {submitting ? 'Saving...' : 'Add Record'}
+          <Plus size={16} color="#f97316" /> {submitting ? 'Saving...' : 'Add Record'}
         </button>
       </form>
 
@@ -288,7 +290,7 @@ export default function Applications() {
                       fontWeight: '600',
                     }}
                   >
-                    Official Link <ExternalLink size={14} />
+                    Official Link <ExternalLink size={14} color="#06b6d4" />
                   </a>
                 )}
 
@@ -334,7 +336,7 @@ export default function Applications() {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  <Trash2 size={15} /> Delete
+                  <Trash2 size={15} color="#ef4444" /> Delete
                 </button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, Search, Sparkles, TrendingUp } from 'lucide-react';
+import BrandIcon from '../components/BrandIcon';
 import { createJobSearchSuggestions } from '../utils/jobSearch.js';
 import {
   careerApi,
@@ -326,14 +327,14 @@ export default function Improve() {
     <section className="improve-page">
       <header className="improve-header">
         <div className="improve-heading">
-          <h1>Fix My Resume <Sparkles size={19} aria-hidden="true" /></h1>
+          <h1>Fix My Resume <BrandIcon Icon={Sparkles} colors={['#fbbf24', '#a855f7']} size={24} /></h1>
           <p>Review clearer wording and role-relevant keywords side-by-side using Gemini AI.</p>
         </div>
 
         <div className="improve-controls">
           <div className="improve-role-autocomplete" ref={roleAutocompleteRef}>
             <label className="improve-role-input">
-              <Search size={16} aria-hidden="true" />
+              <Search size={16} color="#d946ef" aria-hidden="true" />
               <input
                 type="text"
                 aria-label="Target role"
@@ -398,7 +399,7 @@ export default function Improve() {
             disabled={loadingAi}
             className="ai-btn-primary improve-generate-button"
           >
-            {loadingAi ? <RefreshCw size={15} className="improve-spinning" /> : <Sparkles size={15} />}
+            {loadingAi ? <RefreshCw size={15} color="#d946ef" className="improve-spinning" /> : <Sparkles size={15} color="#f59e0b" />}
             {loadingAi ? 'Analyzing...' : 'Generate AI Fixes'}
           </button>
         </div>
@@ -407,7 +408,7 @@ export default function Improve() {
       {error && <div className="improve-message improve-error" role="alert">{error}</div>}
       {loadingAi && (
         <div className="improve-message improve-loading" role="status">
-          <RefreshCw size={15} className="improve-spinning" />
+          <RefreshCw size={15} color="#d946ef" className="improve-spinning" />
           Loading your resume suggestions...
         </div>
       )}
@@ -436,10 +437,10 @@ export default function Improve() {
                 <span className={`improve-priority priority-${item.priority.toLowerCase()}`}>
                   {item.priority} Priority
                 </span>
-                <span className="improve-ai-badge"><Sparkles size={12} /> AI Suggested Edit</span>
+                <span className="improve-ai-badge"><Sparkles size={12} color="#d946ef" /> AI Suggested Edit</span>
               </div>
               <span className={`improve-status${item.accepted ? ' is-accepted' : ''}`}>
-                {item.accepted ? <Check size={13} /> : <TrendingUp size={13} />}
+                {item.accepted ? <Check size={13} color="#10b981" /> : <TrendingUp size={13} color="#f59e0b" />}
                 {item.accepted ? 'Accepted' : 'Ready to review'}
               </span>
             </div>
@@ -480,14 +481,14 @@ export default function Improve() {
                 aria-pressed={item.accepted}
                 className="ai-btn-primary improve-accept-button"
               >
-                <Check size={15} /> {item.accepted ? 'Accepted' : 'Accept Suggestion'}
+                <Check size={15} color="#10b981" /> {item.accepted ? 'Accepted' : 'Accept Suggestion'}
               </button>
               <button
                 type="button"
                 onClick={() => handleCopy(item.id, item.suggested)}
                 className="ai-btn-secondary"
               >
-                <Copy size={14} /> {copiedId === item.id ? 'Copied!' : 'Copy Text'}
+                <Copy size={14} color="#3b82f6" /> {copiedId === item.id ? 'Copied!' : 'Copy Text'}
               </button>
             </div>
           </article>

@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, ExternalLink, MapPin, Radio, Search } from 'lucide-react';
+import BrandIcon from '../components/BrandIcon';
 import { api, careerApi, getCurrentUserId } from '../services/api';
 import { jobMatchesExperienceFilters } from '../utils/jobExperience.js';
 import { formatLivePostedAge } from '../utils/jobPostedDate.js';
@@ -317,7 +318,7 @@ export default function LiveJobs() {
     <div className="live-jobs-page">
       <header className="live-jobs-header">
         <div>
-          <p className="live-jobs-eyebrow"><Radio size={14} /> CAREERPATH / LIVE JOBS</p>
+          <p className="live-jobs-eyebrow"><BrandIcon Icon={Radio} colors={['#fb7185', '#f43f5e']} size={20} /> CAREERPATH / LIVE JOBS</p>
           <h1>Live Jobs</h1>
           <p>Current external listings, matched to your parsed resume in memory.</p>
         </div>
@@ -337,7 +338,7 @@ export default function LiveJobs() {
 
       <section className="live-jobs-filters" aria-label="Live job filters">
         <div className="live-jobs-search">
-          <label htmlFor="live-jobs-search-input"><Search size={17} /></label>
+          <label htmlFor="live-jobs-search-input"><Search size={17} color="#fb7185" /></label>
           <input
             id="live-jobs-search-input"
             type="search"
@@ -438,8 +439,8 @@ export default function LiveJobs() {
                 </span>
               </div>
               <div className="live-job-meta">
-                <span><MapPin size={14} />{job.location}</span>
-                <span><Briefcase size={14} />{job.experience_requirement}</span>
+                <span><MapPin size={14} color="#f43f5e" />{job.location}</span>
+                <span><Briefcase size={14} color="#fb7185" />{job.experience_requirement}</span>
                 <span>{formatLivePostedAge(job.posted_at)}</span>
               </div>
               {expanded && (
@@ -454,17 +455,15 @@ export default function LiveJobs() {
               <div className="live-job-actions">
                 <button
                   type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedJobId(expanded ? '' : job.id)}
+                >{expanded ? 'Hide Details' : 'View Details'}</button>
+                <button
+                  type="button"
                   disabled={Boolean(actionBusy[job.id]) || actionStatuses[job.id] === 'saved'}
                   onClick={() => handleLiveJobAction(job, 'saved')}
                 >
                   {actionStatuses[job.id] === 'saved' ? 'Saved ✓' : 'Save Job'}
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(actionBusy[job.id]) || actionStatuses[job.id] === 'applied'}
-                  onClick={() => handleLiveJobAction(job, 'applied')}
-                >
-                  {actionStatuses[job.id] === 'applied' ? 'Applied ✓' : 'Quick Apply'}
                 </button>
                 {job.source_url && (
                   <a
@@ -472,14 +471,9 @@ export default function LiveJobs() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Apply Externally <ExternalLink size={14} />
+                    Apply Externally <ExternalLink size={14} color="#f43f5e" />
                   </a>
                 )}
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => setExpandedJobId(expanded ? '' : job.id)}
-                >{expanded ? 'Hide Details' : 'View Details'}</button>
               </div>
               {actionErrors[job.id] && (
                 <p className="live-job-action-error" role="alert">{actionErrors[job.id]}</p>

@@ -53,12 +53,10 @@ export const getExperienceLevelForYears = (years) => {
   return 'lead';
 };
 
-export const jobMatchesExperienceFilters = (value, selectedLevels = [], yearsSelected = null) => {
+export const jobMatchesExperienceRange = (jobRange, selectedLevels = [], yearsSelected = null) => {
   const hasLevelFilter = selectedLevels.length > 0;
   const hasYearsFilter = Number.isFinite(yearsSelected);
   if (!hasLevelFilter && !hasYearsFilter) return true;
-
-  const jobRange = parseExperienceRange(value);
   if (!jobRange) return false;
 
   const matchesLevel = !hasLevelFilter || selectedLevels.some((level) => {
@@ -68,3 +66,7 @@ export const jobMatchesExperienceFilters = (value, selectedLevels = [], yearsSel
   const matchesYears = !hasYearsFilter || experienceRangesOverlap(jobRange, { min: 0, max: yearsSelected });
   return matchesLevel && matchesYears;
 };
+
+export const jobMatchesExperienceFilters = (value, selectedLevels = [], yearsSelected = null) => (
+  jobMatchesExperienceRange(parseExperienceRange(value), selectedLevels, yearsSelected)
+);

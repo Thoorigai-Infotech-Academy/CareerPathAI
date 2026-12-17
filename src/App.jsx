@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/login';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -18,6 +18,36 @@ function ProtectedPage({ children, user, onLogout }) {
     <Layout user={user} onLogout={onLogout}>
       {children}
     </Layout>
+  );
+}
+
+function AppRouteContent({ authLoading, authError, user, onLogin, onLogout }) {
+  const location = useLocation();
+
+  return (
+    <div className="app-route-stage" key={location.pathname}>
+      {authLoading ? (
+        <div role="status" style={{ padding: '32px', color: '#b0bdcf' }}>Checking your session...</div>
+      ) : (
+        <Routes>
+          <Route
+            path="/login"
+            element={user
+              ? <Navigate to="/dashboard" replace />
+              : <Login onLogin={onLogin} authError={authError} />}
+          />
+          <Route path="/dashboard" element={<ProtectedPage user={user} onLogout={onLogout}><Dashboard user={user} /></ProtectedPage>} />
+          <Route path="/resume" element={<ProtectedPage user={user} onLogout={onLogout}><ResumeUpload /></ProtectedPage>} />
+          <Route path="/analysis" element={<ProtectedPage user={user} onLogout={onLogout}><Analysis /></ProtectedPage>} />
+          <Route path="/jobs" element={<ProtectedPage user={user} onLogout={onLogout}><Jobs /></ProtectedPage>} />
+          <Route path="/live-jobs" element={<ProtectedPage user={user} onLogout={onLogout}><LiveJobs /></ProtectedPage>} />
+          <Route path="/improve" element={<ProtectedPage user={user} onLogout={onLogout}><Improve /></ProtectedPage>} />
+          <Route path="/learning" element={<ProtectedPage user={user} onLogout={onLogout}><Learning /></ProtectedPage>} />
+          <Route path="/applications" element={<ProtectedPage user={user} onLogout={onLogout}><Applications /></ProtectedPage>} />
+          <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
+        </Routes>
+      )}
+    </div>
   );
 }
 
@@ -94,27 +124,13 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      {authLoading ? (
-        <div role="status" style={{ padding: '32px', color: '#b0bdcf' }}>Checking your session...</div>
-      ) : (
-        <Routes>
-          <Route
-            path="/login"
-            element={user
-              ? <Navigate to="/dashboard" replace />
-              : <Login onLogin={handleLogin} authError={authError} />}
-          />
-          <Route path="/dashboard" element={<ProtectedPage user={user} onLogout={handleLogout}><Dashboard user={user} /></ProtectedPage>} />
-          <Route path="/resume" element={<ProtectedPage user={user} onLogout={handleLogout}><ResumeUpload /></ProtectedPage>} />
-          <Route path="/analysis" element={<ProtectedPage user={user} onLogout={handleLogout}><Analysis /></ProtectedPage>} />
-          <Route path="/jobs" element={<ProtectedPage user={user} onLogout={handleLogout}><Jobs /></ProtectedPage>} />
-          <Route path="/live-jobs" element={<ProtectedPage user={user} onLogout={handleLogout}><LiveJobs /></ProtectedPage>} />
-          <Route path="/improve" element={<ProtectedPage user={user} onLogout={handleLogout}><Improve /></ProtectedPage>} />
-          <Route path="/learning" element={<ProtectedPage user={user} onLogout={handleLogout}><Learning /></ProtectedPage>} />
-          <Route path="/applications" element={<ProtectedPage user={user} onLogout={handleLogout}><Applications /></ProtectedPage>} />
-          <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
-        </Routes>
-      )}
+      <AppRouteContent
+        authLoading={authLoading}
+        authError={authError}
+        user={user}
+        onLogin={handleLogin}
+        onLogout={handleLogout}
+      />
     </BrowserRouter>
   );
 }

@@ -112,32 +112,10 @@ export default function Login({ onLogin, authError = '' }) {
         background: '#030a0c',
       }}
     >
-      <video
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="auto"
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          objectPosition: 'center',
-          zIndex: 0,
-          pointerEvents: 'none',
-        }}
-      >
-        <source src="/login-background.mp4" type="video/mp4" />
-      </video>
-
       <div
         className="ai-card login-card"
         style={{
           position: 'relative',
-          zIndex: 1,
           width: '100%',
           maxWidth: '410px',
           padding: '40px 32px',
@@ -154,7 +132,6 @@ export default function Login({ onLogin, authError = '' }) {
             height: '54px',
             margin: '0 auto 18px',
             objectFit: 'contain',
-            boxShadow: '0 0 24px rgba(139, 171, 176, 0.28)',
           }}
         />
 
