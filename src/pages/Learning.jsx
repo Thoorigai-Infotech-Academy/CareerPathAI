@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useDeferredValue, useMemo } from 'react';
 import { CheckCircle2, AlertCircle, BookOpen, ChevronDown, ExternalLink, Search, X } from 'lucide-react';
 import './Learning.css';
 import {
@@ -21,6 +21,7 @@ import {
   loadCachedSkillGap,
   setUserCachedData,
 } from '../services/api';
+import { getSearchDatasetKey } from '../utils/searchCache.js';
 
 const learningCacheKey = (jobId) => `learning:${jobId}`;
 
@@ -54,6 +55,8 @@ export default function Learning() {
   const [hasChosenTargetJob, setHasChosenTargetJob] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
+  const [showAllPresentSkills, setShowAllPresentSkills] = useState(false);
+  const [showAllMissingSkills, setShowAllMissingSkills] = useState(false);
   const rolePickerRef = useRef(null);
   const hasManuallySelectedTargetJob = useRef(false);
   const [initialLearning] = useState(() =>
@@ -76,9 +79,26 @@ export default function Learning() {
   const loading = loadingRequest && !cachedLearning
     && !(loadedLearning.jobId === selectedJobId && loadedLearning.loaded);
   const roleSearchValue = roleQuery;
-  const suggestions = filterTargetJobs(jobs, roleSearchValue);
+  const deferredRoleQuery = useDeferredValue(roleQuery);
+  const roleSearchIndexKey = useMemo(
+    () => getSearchDatasetKey(`jobs:${userId}`, jobs),
+    [jobs, userId],
+  );
+  const roleSearchDatasetKey = `${roleSearchIndexKey}:learning-role-suggestions`;
+  const suggestionsReady = deferredRoleQuery === roleQuery;
+  const suggestions = useMemo(
+    () => filterTargetJobs(
+      jobs,
+      deferredRoleQuery,
+      roleSearchDatasetKey,
+      roleSearchIndexKey,
+    ).slice(0, 8),
+    [deferredRoleQuery, jobs, roleSearchDatasetKey, roleSearchIndexKey],
+  );
   const selectedJob = jobs.find((job) => String(job.id) === selectedJobId) || null;
   const selectedJobOption = selectedJob ? getTargetJobOptionContent(selectedJob) : null;
+  const visiblePresentSkills = showAllPresentSkills ? presentSkills : presentSkills.slice(0, 5);
+  const visibleMissingSkills = showAllMissingSkills ? missingSkills : missingSkills.slice(0, 5);
 
   useEffect(() => {
     const closeSuggestionsOutsidePicker = (event) => {
@@ -166,15 +186,30 @@ export default function Learning() {
   };
 
   const handleTargetRoleKeyDown = (event) => {
-    const action = getTargetRoleKeyAction(event.key, suggestions.length, activeSuggestionIndex);
+    if (event.key === 'Escape') {
+      setSuggestionsOpen(false);
+      return;
+    }
+    if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    const currentSuggestions = suggestionsReady
+      ? suggestions
+      : filterTargetJobs(
+        jobs,
+        roleQuery,
+        roleSearchDatasetKey,
+        roleSearchIndexKey,
+      ).slice(0, 8);
+    const action = getTargetRoleKeyAction(
+      event.key,
+      currentSuggestions.length,
+      activeSuggestionIndex,
+    );
     if (!action) return;
     event.preventDefault();
-    if (action.type === 'close') {
-      setSuggestionsOpen(false);
-    } else if (action.type === 'move') {
+    if (action.type === 'move') {
       setActiveSuggestionIndex(action.index);
     } else if (action.type === 'select') {
-      chooseTargetJob(suggestions[action.index]);
+      chooseTargetJob(currentSuggestions[action.index]);
     }
   };
 
@@ -214,7 +249,7 @@ export default function Learning() {
                 aria-autocomplete="list"
                 aria-controls="learning-role-suggestions"
                 aria-expanded={suggestionsOpen}
-                aria-activedescendant={suggestionsOpen && suggestions[activeSuggestionIndex]
+                aria-activedescendant={suggestionsOpen && suggestionsReady && suggestions[activeSuggestionIndex]
                   ? `learning-role-option-${suggestions[activeSuggestionIndex].id}` : undefined}
                 onChange={(event) => {
                   const searchText = event.target.value;
@@ -268,7 +303,9 @@ export default function Learning() {
                     boxShadow: '0 16px 36px rgba(2, 6, 23, 0.75)',
                   }}
                 >
-                  {suggestions.length > 0 ? suggestions.map((job, index) => {
+                  {!suggestionsReady ? (
+                    <div className="learning-role-empty" role="status">Searching target roles...</div>
+                  ) : suggestions.length > 0 ? suggestions.map((job, index) => {
                     const isSelected = String(job.id) === selectedJobId;
                     const option = getTargetJobOptionContent(job);
                     return (
@@ -341,9 +378,9 @@ export default function Learning() {
           <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#6ee7b7', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <CheckCircle2 size={17} /> Skills Already Present
           </h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <div id="present-skills-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {presentSkills.length > 0 ? (
-              presentSkills.map((s) => (
+              visiblePresentSkills.map((s) => (
                 <span key={s} style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(52, 211, 153, 0.35)', color: '#6ee7b7', padding: '5px 12px', borderRadius: '999px', fontSize: '15px', fontWeight: '600' }}>
                   {s}
                 </span>
@@ -352,15 +389,28 @@ export default function Learning() {
               <span style={{ color: '#94a3b8', fontSize: '15px' }}>No current skills available.</span>
             )}
           </div>
+          {presentSkills.length > 5 && (
+            <div className="learning-skills-toggle-row">
+              <button
+                type="button"
+                className="learning-skills-toggle"
+                aria-expanded={showAllPresentSkills}
+                aria-controls="present-skills-list"
+                onClick={() => setShowAllPresentSkills((expanded) => !expanded)}
+              >
+                {showAllPresentSkills ? 'Show less' : `+ Show more (${presentSkills.length - 5} more)`}
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="ai-card" style={{ padding: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#f9a8d4', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <AlertCircle size={17} /> Missing & Priority Skills
           </h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <div id="missing-skills-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {missingSkills.length > 0 ? (
-              missingSkills.map((s) => (
+              visibleMissingSkills.map((s) => (
                 <span
                   key={s}
                   style={{
@@ -382,6 +432,17 @@ export default function Learning() {
               </span>
             )}
           </div>
+          {missingSkills.length > 5 && (
+            <button
+              type="button"
+              className="learning-missing-skills-toggle"
+              aria-expanded={showAllMissingSkills}
+              aria-controls="missing-skills-list"
+              onClick={() => setShowAllMissingSkills((expanded) => !expanded)}
+            >
+              {showAllMissingSkills ? 'Show Less' : `Show More (${missingSkills.length - 5} more)`}
+            </button>
+          )}
         </div>
       </div>
 

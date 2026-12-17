@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, useDeferredValue, useMemo } from 'react';
 import {
   Briefcase,
   BookmarkPlus,
@@ -19,7 +19,17 @@ import {
   jobMatchesExperienceFilters,
   selectExperienceLevel as getNextExperienceLevel,
 } from '../utils/jobExperience.js';
-import { createJobSearchSuggestions, jobMatchesSearch } from '../utils/jobSearch.js';
+import { formatPostedDate } from '../utils/jobPostedDate.js';
+import {
+  createJobSearchSuggestions,
+  getJobSearchIndex,
+  jobMatchesSearchText,
+} from '../utils/jobSearch.js';
+import {
+  getCachedSearchResults,
+  getSearchDatasetKey,
+  setCachedSearchResults,
+} from '../utils/searchCache.js';
 import {
   EMPTY_JOB_FILTERS,
   persistJobDiscoverState,
@@ -79,15 +89,6 @@ const inferWorkMode = (job) => {
   return 'Work mode not specified';
 };
 
-const formatPostedDate = (dateValue) => {
-  const postedDate = new Date(dateValue);
-  if (Number.isNaN(postedDate.getTime())) return dateValue || 'Date unavailable';
-  const daysAgo = Math.max(0, Math.floor((Date.now() - postedDate.getTime()) / 86400000));
-  if (daysAgo === 0) return 'Posted today';
-  if (daysAgo === 1) return 'Posted 1 day ago';
-  return `Posted ${daysAgo} days ago`;
-};
-
 const highlightSearchMatch = (value, query) => {
   const normalizedQuery = query.trim();
   const start = value.toLowerCase().indexOf(normalizedQuery.toLowerCase());
@@ -130,7 +131,7 @@ const buildEnrichedJobs = (jobList, matches = [], batchMatchError = '') => {
         .filter(Boolean),
       description: job.description || '',
       source: job.source || 'CareerPath',
-      date: job.created_at ? job.created_at.slice(0, 10) : 'Date unavailable',
+      date: job.posted_at || null,
       applyUrl: job.source_url || '',
       matchScore,
       atsScore,
@@ -191,6 +192,16 @@ export default function Jobs() {
   const [openDropdown, setOpenDropdown] = useState('');
   const [showHighestFirst, setShowHighestFirst] = useState(initialDiscoverState.showHighestFirst);
   const [openDetails, setOpenDetails] = useState({});
+  const deferredFilters = useDeferredValue(filters);
+  const searchDatasetKey = useMemo(
+    () => getSearchDatasetKey(`jobs:${initialUserId}`, jobs),
+    [initialUserId, jobs],
+  );
+  const suggestionsDatasetKey = `${searchDatasetKey}:jobs-suggestions`;
+  const jobSearchIndex = useMemo(
+    () => getJobSearchIndex(jobs, searchDatasetKey),
+    [jobs, searchDatasetKey],
+  );
   const [candidateName] = useState(() => {
     try {
       const user = JSON.parse(localStorage.getItem('careerpath_user') || '{}');
@@ -286,31 +297,55 @@ export default function Jobs() {
     };
   }, []);
 
-  const getFilteredJobs = (activeFilters) => jobs.filter((job) => {
-    const matchesSearch = jobMatchesSearch(job, activeFilters.search);
-    const selectedRole = ROLE_OPTIONS.find((option) => option.label === activeFilters.roles);
-    const matchesRoles = !selectedRole || roleMatches(job.title, selectedRole);
-    const matchesExperience = jobMatchesExperienceFilters(
-      job.experienceRequirement,
-      activeFilters.experience ? [activeFilters.experience] : [],
-      activeFilters.yearsActive ? activeFilters.years : null,
-    );
-    const score = Number.isFinite(job.atsScore) ? job.atsScore : job.matchScore;
-    const matchesScore = activeFilters.score === 0 || (score !== null && score >= activeFilters.score);
-    return matchesSearch && matchesRoles && matchesExperience && matchesScore;
-  });
+  const getFilteredJobs = useCallback((activeFilters) => {
+    const cacheQuery = JSON.stringify(activeFilters);
+    const cachedResults = getCachedSearchResults(searchDatasetKey, cacheQuery);
+    if (cachedResults !== undefined) return cachedResults.slice();
 
-  const previewJobs = getFilteredJobs(filters);
-  const filteredJobs = getFilteredJobs(appliedFilters);
-  const suggestions = createJobSearchSuggestions(jobs, filters.search);
-  const showSuggestions = suggestionsOpen && filters.search.trim() !== '';
-  if (showHighestFirst) {
-    filteredJobs.sort((first, second) => {
+    const results = jobSearchIndex
+      .filter(({ job, searchableText }) => {
+        const matchesSearch = jobMatchesSearchText(searchableText, activeFilters.search);
+        const selectedRole = ROLE_OPTIONS.find((option) => option.label === activeFilters.roles);
+        const matchesRoles = !selectedRole || roleMatches(job.title, selectedRole);
+        const matchesExperience = jobMatchesExperienceFilters(
+          job.experienceRequirement,
+          activeFilters.experience ? [activeFilters.experience] : [],
+          activeFilters.yearsActive ? activeFilters.years : null,
+        );
+        const score = Number.isFinite(job.atsScore) ? job.atsScore : job.matchScore;
+        const matchesScore = activeFilters.score === 0 || (score !== null && score >= activeFilters.score);
+        return matchesSearch && matchesRoles && matchesExperience && matchesScore;
+      })
+      .map(({ job }) => job);
+    setCachedSearchResults(searchDatasetKey, cacheQuery, results);
+    return results;
+  }, [jobSearchIndex, searchDatasetKey]);
+
+  const previewJobs = useMemo(
+    () => getFilteredJobs(deferredFilters),
+    [deferredFilters, getFilteredJobs],
+  );
+  const filteredJobs = useMemo(() => {
+    const results = getFilteredJobs(appliedFilters);
+    if (!showHighestFirst) return results;
+    return results.sort((first, second) => {
       const firstScore = Number.isFinite(first.atsScore) ? first.atsScore : first.matchScore;
       const secondScore = Number.isFinite(second.atsScore) ? second.atsScore : second.matchScore;
       return (secondScore ?? -1) - (firstScore ?? -1);
     });
-  }
+  }, [appliedFilters, getFilteredJobs, showHighestFirst]);
+  const suggestionsReady = deferredFilters.search === filters.search;
+  const suggestions = useMemo(
+    () => createJobSearchSuggestions(
+      jobs,
+      deferredFilters.search,
+      8,
+      suggestionsDatasetKey,
+      searchDatasetKey,
+    ),
+    [deferredFilters.search, jobs, searchDatasetKey, suggestionsDatasetKey],
+  );
+  const showSuggestions = suggestionsOpen && filters.search.trim() !== '';
 
   const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
   const selectExperienceLevel = (level) => {
@@ -340,18 +375,45 @@ export default function Jobs() {
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      applySearchImmediately(filters.search);
+      const currentSuggestions = suggestionsReady
+        ? suggestions
+        : createJobSearchSuggestions(
+          jobs,
+          filters.search,
+          8,
+          suggestionsDatasetKey,
+          searchDatasetKey,
+        );
+      if (showSuggestions && currentSuggestions.length > 0) {
+        const suggestionIndex = Math.min(
+          Math.max(activeSuggestionIndex, 0),
+          currentSuggestions.length - 1,
+        );
+        selectSuggestion(currentSuggestions[suggestionIndex]);
+      } else {
+        applySearchImmediately(filters.search);
+      }
       return;
     }
-    if (!showSuggestions || suggestions.length === 0) {
+    if (!showSuggestions || !['ArrowDown', 'ArrowUp'].includes(event.key)) {
       return;
     }
+    const currentSuggestions = suggestionsReady
+      ? suggestions
+      : createJobSearchSuggestions(
+        jobs,
+        filters.search,
+        8,
+        suggestionsDatasetKey,
+        searchDatasetKey,
+      );
+    if (currentSuggestions.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveSuggestionIndex((current) => (current + 1) % suggestions.length);
+      setActiveSuggestionIndex((current) => (current + 1) % currentSuggestions.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveSuggestionIndex((current) => (current - 1 + suggestions.length) % suggestions.length);
+      setActiveSuggestionIndex((current) => (current - 1 + currentSuggestions.length) % currentSuggestions.length);
     }
   };
   const toggleRoleSelection = (role) => {
@@ -417,13 +479,15 @@ export default function Jobs() {
                 aria-autocomplete="list"
                 aria-controls="jobs-search-suggestions"
                 aria-expanded={showSuggestions}
-                aria-activedescendant={showSuggestions && suggestions[activeSuggestionIndex]
+                aria-activedescendant={showSuggestions && suggestionsReady && suggestions[activeSuggestionIndex]
                   ? `job-search-suggestion-${activeSuggestionIndex}` : undefined}
               />
             </label>
             {showSuggestions && (
-              <div id="jobs-search-suggestions" className="jobs-search-suggestions" role="listbox" aria-label="Job search suggestions">
-                {suggestions.length > 0 ? suggestions.map((suggestion, index) => (
+              <div id="jobs-search-suggestions" className="jobs-search-suggestions" role="listbox" aria-label="Job search suggestions" aria-busy={!suggestionsReady}>
+                {!suggestionsReady ? (
+                  <div className="jobs-search-no-suggestions" role="status">Updating suggestions...</div>
+                ) : suggestions.length > 0 ? suggestions.map((suggestion, index) => (
                   <button
                     type="button"
                     id={`job-search-suggestion-${index}`}
@@ -653,11 +717,24 @@ export default function Jobs() {
             const atsScore = Number.isFinite(job.atsScore) ? job.atsScore : null;
             const displayScore = atsScore ?? job.matchScore;
             const expanded = Boolean(openDetails[job.id]);
+            const toggleJobDetails = () => setOpenDetails((current) => ({
+              ...current,
+              [job.id]: !current[job.id],
+            }));
             return (
               <article key={job.id} className="jobs-result-card">
                 <div className="jobs-card-heading">
                   <div className="jobs-card-title-block">
-                    <h3>{job.title}</h3>
+                    <h3>
+                      <button
+                        type="button"
+                        className="jobs-card-title-button"
+                        aria-expanded={expanded}
+                        onClick={toggleJobDetails}
+                      >
+                        {job.title}
+                      </button>
+                    </h3>
                     <p className="jobs-card-company">{job.company}</p>
                   </div>
                   <span className={`jobs-score-badge${displayScore === null ? ' is-unavailable' : ''}`}>
@@ -676,11 +753,16 @@ export default function Jobs() {
                 </p>
 
                 {expanded && (
-                  <div className="jobs-card-details">
+                  <div className="jobs-card-details" id={`jobs-card-details-${job.id}`}>
                     {atsScore !== null && <p>Skill match {Number.isFinite(job.skillScore) ? job.skillScore : '—'}% · Role keywords {Number.isFinite(job.roleScore) ? job.roleScore : '—'}% · Experience/projects {Number.isFinite(job.experienceScore) ? job.experienceScore : '—'}%</p>}
                     {job.scoreBasis && <p>{job.scoreBasis}</p>}
                     <p><strong>Missing skills:</strong> {job.matchScore === null ? 'Unavailable' : job.missingSkills.length ? job.missingSkills.join(', ') : 'None listed'}</p>
                     {job.matchError && <p className="jobs-match-error">{job.matchError}</p>}
+                    <p className="jobs-card-full-description">
+                      <strong>Full job description:</strong>
+                      <br />
+                      {job.description || 'No full job description is available.'}
+                    </p>
                     {job.reasons.length > 0 && <p><strong>Why it matches:</strong> {job.reasons.join(' · ')}</p>}
                     <p className="jobs-card-source">{job.source}</p>
                   </div>
@@ -691,7 +773,7 @@ export default function Jobs() {
                     type="button"
                     className="jobs-details-button"
                     aria-expanded={expanded}
-                    onClick={() => setOpenDetails((current) => ({ ...current, [job.id]: !current[job.id] }))}
+                    onClick={toggleJobDetails}
                   >{expanded ? 'Hide Details' : 'View Details'}</button>
                   {job.applyUrl && (
                     <a href={job.applyUrl} target="_blank" rel="noreferrer" className="jobs-quick-apply">

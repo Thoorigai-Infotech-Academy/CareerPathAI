@@ -130,6 +130,30 @@ export const careerApi = {
 
   // 4. Jobs & Matching (jobs.py & job_matching.py)
   getJobs: (params) => api.get('/api/jobs/', { params }),
+  getLiveJobs: async ({
+    query,
+    location,
+    page = 1,
+    num_pages: numPages = 1,
+    limit = 50,
+  } = {}) => {
+    const response = await api.get('/api/jobs/live', {
+      params: { query, location, page, num_pages: numPages, limit },
+    });
+    invalidateUserDataCache(currentUserId(), [
+      'jobs',
+      'jobsPage',
+      'jobMatches',
+      'dashboard',
+      'skillGap:*',
+      'learning:*',
+    ]);
+    return response;
+  },
+  getStandaloneLiveJobs: ({ query, location, page = 1, limit = 50 } = {}) =>
+    api.get('/api/jobs/live/standalone', {
+      params: { query, location, page, limit },
+    }),
   createJob: async (payload) => {
     const response = await api.post('/api/jobs/', payload);
     invalidateUserDataCache(currentUserId(), ['jobs', 'jobsPage', 'jobMatches', 'dashboard', 'learning:*', 'skillGap:*']);
@@ -165,6 +189,16 @@ export const careerApi = {
 
   // 6. Application Tracking (applications.py)
   getUserApplications: () => api.get(`/api/applications/user/${currentUserId()}`),
+  saveLiveApplication: async (jobPayload, status) => {
+    const userId = currentUserId();
+    const response = await api.post('/api/applications/live', {
+      ...jobPayload,
+      status,
+    });
+    invalidateApplicationDependentData(userId);
+    invalidateUserDataCache(userId, ['jobs', 'jobsPage', 'jobMatches']);
+    return response;
+  },
   saveApplication: async (userId, jobId, notes = '') => {
     const resolvedUserId = currentUserId();
     const resolvedJobId = typeof jobId === 'number' ? jobId : userId;

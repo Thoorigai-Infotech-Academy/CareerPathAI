@@ -1,3 +1,12 @@
+import {
+  getCachedSearchIndex,
+  getCachedSuggestions,
+  getSearchDatasetKey,
+  normalizeSearchQuery,
+  setCachedSearchIndex,
+  setCachedSuggestions,
+} from './searchCache.js';
+
 const asStrings = (value) => {
   const values = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
   return values
@@ -42,26 +51,72 @@ const getSearchFields = (job) => {
 export const getJobSearchText = (job) => getSearchFields(job).searchable.join(' ').toLowerCase();
 
 export const jobMatchesSearch = (job, query) => {
-  const queryTokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return jobMatchesSearchText(getJobSearchText(job), query);
+};
+
+export const jobMatchesSearchText = (searchableText, query) => {
+  const queryTokens = normalizeSearchQuery(query).split(' ').filter(Boolean);
   if (queryTokens.length === 0) return true;
-  const searchableText = getJobSearchText(job);
   return queryTokens.every((token) => searchableText.includes(token));
 };
 
-export const createJobSearchSuggestions = (jobs, query, limit = 8) => {
-  const normalizedQuery = query.trim().toLowerCase();
+export const getJobSearchIndex = (
+  jobs,
+  datasetKey = getSearchDatasetKey('job-search', jobs),
+) => {
+  const cachedIndex = getCachedSearchIndex(datasetKey);
+  if (cachedIndex !== undefined) return cachedIndex;
+
+  const searchIndex = jobs.map((job, index) => {
+    const fields = getSearchFields(job);
+    const normalizedFields = Object.fromEntries(
+      Object.entries(fields).map(([key, values]) => [
+        key,
+        values.map((value) => value.trim().toLowerCase()),
+      ]),
+    );
+    const targetRoleSearchFields = [
+      ...normalizedFields.title,
+      ...normalizedFields.role,
+      ...normalizedFields.company,
+    ];
+    return {
+      job,
+      index,
+      fields,
+      normalizedFields,
+      targetRoleSearchWords: targetRoleSearchFields.flatMap(
+        (field) => field.match(/[\p{L}\p{N}]+/gu) || [],
+      ),
+      searchableText: fields.searchable.join(' ').toLowerCase(),
+    };
+  });
+  return setCachedSearchIndex(datasetKey, searchIndex);
+};
+
+export const createJobSearchSuggestions = (
+  jobs,
+  query,
+  limit = 8,
+  datasetKey = getSearchDatasetKey('job-search', jobs),
+  indexDatasetKey = datasetKey,
+) => {
+  const normalizedQuery = normalizeSearchQuery(query);
   if (!normalizedQuery) return [];
+
+  const cachedSuggestions = getCachedSuggestions(datasetKey, normalizedQuery);
+  if (cachedSuggestions !== undefined) return cachedSuggestions.slice(0, limit);
 
   const suggestionsByKey = new Map();
   const kinds = ['title', 'skill', 'role', 'company'];
+  const queryTokens = normalizedQuery.split(' ');
+  const indexedJobs = getJobSearchIndex(jobs, indexDatasetKey);
 
-  jobs.forEach((job) => {
-    const fields = getSearchFields(job);
+  indexedJobs.forEach(({ fields, normalizedFields }) => {
     const seenForJob = new Set();
     kinds.forEach((kind) => {
-      fields[kind].forEach((value) => {
-        const normalizedValue = value.trim().toLowerCase();
-        const queryTokens = normalizedQuery.split(/\s+/).filter(Boolean);
+      fields[kind].forEach((value, index) => {
+        const normalizedValue = normalizedFields[kind][index];
         if (!queryTokens.every((token) => normalizedValue.includes(token))) return;
         const key = `${kind}:${normalizedValue}`;
         if (seenForJob.has(key)) return;
@@ -74,7 +129,7 @@ export const createJobSearchSuggestions = (jobs, query, limit = 8) => {
   });
 
   const kindOrder = new Map(kinds.map((kind, index) => [kind, index]));
-  return [...suggestionsByKey.values()]
+  const suggestions = [...suggestionsByKey.values()]
     .sort((first, second) => {
       const firstStartsWithQuery = first.value.toLowerCase().startsWith(normalizedQuery);
       const secondStartsWithQuery = second.value.toLowerCase().startsWith(normalizedQuery);
@@ -84,9 +139,10 @@ export const createJobSearchSuggestions = (jobs, query, limit = 8) => {
       }
       return first.value.localeCompare(second.value);
     })
-    .slice(0, limit)
     .map((suggestion) => ({
       ...suggestion,
       kind: suggestion.kind[0].toUpperCase() + suggestion.kind.slice(1),
     }));
+  setCachedSuggestions(datasetKey, normalizedQuery, suggestions);
+  return suggestions.slice(0, limit);
 };

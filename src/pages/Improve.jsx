@@ -1,13 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, Search, Sparkles, TrendingUp } from 'lucide-react';
+import { createJobSearchSuggestions } from '../utils/jobSearch.js';
 import {
   careerApi,
   getCurrentUserId,
   getStoredResumeMetadata,
   getUserCachedData,
+  loadCachedJobs,
   loadCachedResumeFixes,
   setUserCachedData,
 } from '../services/api';
+import { getSearchDatasetKey } from '../utils/searchCache.js';
+
+const getTargetRoleSuggestions = (jobs, query, datasetKey, indexDatasetKey) => (
+  createJobSearchSuggestions(jobs, query, 8, datasetKey, indexDatasetKey)
+    .filter((suggestion) => suggestion.kind !== 'Company')
+    .slice(0, 8)
+);
 
 function mapFixMyResumeToCards(fixData) {
   if (!fixData) return [];
@@ -88,10 +97,72 @@ export default function Improve() {
   const [items, setItems] = useState(() =>
     mapFixMyResumeToCards(initialFixes?.aiAnalysis?.main_section?.fix_my_resume));
   const [targetRole, setTargetRole] = useState('');
+  const [initialJobs] = useState(() => {
+    const cachedJobs = getUserCachedData(getCurrentUserId(), 'jobs');
+    return Array.isArray(cachedJobs) ? cachedJobs : [];
+  });
+  const [jobs, setJobs] = useState(initialJobs);
+  const [roleSuggestionsOpen, setRoleSuggestionsOpen] = useState(false);
+  const [activeRoleSuggestionIndex, setActiveRoleSuggestionIndex] = useState(0);
+  const [loadingRoleSuggestions, setLoadingRoleSuggestions] = useState(
+    () => Boolean(getCurrentUserId()) && initialJobs.length === 0,
+  );
+  const [roleSuggestionsError, setRoleSuggestionsError] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [loadingAi, setLoadingAi] = useState(() => !initialFixes);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState('');
+  const roleAutocompleteRef = useRef(null);
+
+  const deferredTargetRole = useDeferredValue(targetRole);
+  const roleSearchIndexKey = useMemo(
+    () => getSearchDatasetKey(`jobs:${getCurrentUserId()}`, jobs),
+    [jobs],
+  );
+  const roleSearchDatasetKey = `${roleSearchIndexKey}:improve-suggestions`;
+  const roleSuggestionsReady = deferredTargetRole === targetRole;
+  const roleSuggestions = useMemo(
+    () => getTargetRoleSuggestions(
+      jobs,
+      deferredTargetRole,
+      roleSearchDatasetKey,
+      roleSearchIndexKey,
+    ),
+    [deferredTargetRole, jobs, roleSearchDatasetKey, roleSearchIndexKey],
+  );
+
+  useEffect(() => {
+    const closeRoleSuggestionsOutside = (event) => {
+      if (!roleAutocompleteRef.current?.contains(event.target)) setRoleSuggestionsOpen(false);
+    };
+    document.addEventListener('pointerdown', closeRoleSuggestionsOutside);
+    return () => document.removeEventListener('pointerdown', closeRoleSuggestionsOutside);
+  }, []);
+
+  useEffect(() => {
+    const userId = getCurrentUserId();
+    if (!userId) return undefined;
+    let active = true;
+
+    loadCachedJobs(userId)
+      .then((availableJobs) => {
+        if (active) setJobs(availableJobs);
+      })
+      .catch((loadError) => {
+        if (active) {
+          setRoleSuggestionsError(
+            loadError.response?.data?.detail || 'Could not load target role suggestions.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingRoleSuggestions(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const fetchExistingFixes = async () => {
@@ -121,7 +192,7 @@ export default function Improve() {
     fetchExistingFixes();
   }, []);
 
-  const handleRunFixMyResume = async () => {
+  const handleRunFixMyResume = async (roleValue = targetRole) => {
     if (!resumeId) {
       setError('No uploaded resume found. Please upload a resume first.');
       return;
@@ -133,7 +204,7 @@ export default function Improve() {
     setError('');
 
     try {
-      const { data } = await careerApi.analyzeResumeWithAI(resumeId, targetRole.trim() || null);
+      const { data } = await careerApi.analyzeResumeWithAI(resumeId, roleValue.trim() || null);
       const aiAnalysis = data?.ai_analysis;
       const mapped = mapFixMyResumeToCards(aiAnalysis?.main_section?.fix_my_resume);
       setItems(mapped);
@@ -164,6 +235,60 @@ export default function Improve() {
       );
     } finally {
       setLoadingAi(false);
+    }
+  };
+
+  const selectRoleSuggestion = (suggestion) => {
+    setTargetRole(suggestion.value);
+    setRoleSuggestionsOpen(false);
+    setActiveRoleSuggestionIndex(0);
+  };
+
+  const handleTargetRoleKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      setRoleSuggestionsOpen(false);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
+    const shouldReadCurrentSuggestions = event.key !== 'Enter' || roleSuggestionsOpen;
+    const currentSuggestions = !shouldReadCurrentSuggestions
+      ? []
+      : roleSuggestionsReady
+        ? roleSuggestions
+        : getTargetRoleSuggestions(
+          jobs,
+          targetRole,
+          roleSearchDatasetKey,
+          roleSearchIndexKey,
+        );
+    if (event.key === 'ArrowDown' && currentSuggestions.length > 0) {
+      event.preventDefault();
+      setRoleSuggestionsOpen(true);
+      setActiveRoleSuggestionIndex((current) => (current + 1) % currentSuggestions.length);
+      return;
+    }
+    if (event.key === 'ArrowUp' && currentSuggestions.length > 0) {
+      event.preventDefault();
+      setRoleSuggestionsOpen(true);
+      setActiveRoleSuggestionIndex((current) => (
+        (current - 1 + currentSuggestions.length) % currentSuggestions.length
+      ));
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (loadingAi) return;
+      if (roleSuggestionsOpen && currentSuggestions.length > 0) {
+        const index = Math.min(
+          Math.max(activeRoleSuggestionIndex, 0),
+          currentSuggestions.length - 1,
+        );
+        const suggestion = currentSuggestions[index];
+        selectRoleSuggestion(suggestion);
+        void handleRunFixMyResume(suggestion.value);
+      } else {
+        void handleRunFixMyResume();
+      }
     }
   };
 
@@ -206,19 +331,70 @@ export default function Improve() {
         </div>
 
         <div className="improve-controls">
-          <label className="improve-role-input">
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="text"
-              aria-label="Target role"
-              placeholder="Target Role (e.g., Software Engineer, Product Manager)"
-              value={targetRole}
-              onChange={(event) => setTargetRole(event.target.value)}
-            />
-          </label>
+          <div className="improve-role-autocomplete" ref={roleAutocompleteRef}>
+            <label className="improve-role-input">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Target role"
+                placeholder="Target Role (e.g., Software Engineer, Product Manager)"
+                value={targetRole}
+                aria-autocomplete="list"
+                aria-controls="improve-role-suggestions"
+                aria-expanded={roleSuggestionsOpen}
+                aria-activedescendant={roleSuggestionsOpen && roleSuggestionsReady && roleSuggestions[activeRoleSuggestionIndex]
+                  ? `improve-role-suggestion-${activeRoleSuggestionIndex}` : undefined}
+                onChange={(event) => {
+                  const query = event.target.value;
+                  setTargetRole(query);
+                  setRoleSuggestionsOpen(Boolean(query.trim()));
+                  setActiveRoleSuggestionIndex(0);
+                }}
+                onFocus={() => setRoleSuggestionsOpen(Boolean(targetRole.trim()))}
+                onKeyDown={handleTargetRoleKeyDown}
+              />
+            </label>
+            {roleSuggestionsOpen && (
+              <div
+                id="improve-role-suggestions"
+                className="improve-role-suggestions"
+                role="listbox"
+                aria-label="Target role and skill suggestions"
+              >
+                {!roleSuggestionsReady ? (
+                  <div className="improve-role-suggestion-empty" role="status">Updating suggestions...</div>
+                ) : loadingRoleSuggestions ? (
+                  <div className="improve-role-suggestion-empty" role="status">Loading target roles and skills...</div>
+                ) : roleSuggestionsError ? (
+                  <div className="improve-role-suggestion-empty" role="alert">{roleSuggestionsError}</div>
+                ) : roleSuggestions.length > 0 ? roleSuggestions.map((suggestion, index) => (
+                  <button
+                    type="button"
+                    id={`improve-role-suggestion-${index}`}
+                    key={`${suggestion.kind}:${suggestion.value}`}
+                    className={`improve-role-suggestion${index === activeRoleSuggestionIndex ? ' is-active' : ''}`}
+                    role="option"
+                    aria-selected={index === activeRoleSuggestionIndex}
+                    onMouseEnter={() => setActiveRoleSuggestionIndex(index)}
+                    onClick={() => selectRoleSuggestion(suggestion)}
+                  >
+                    <span className="improve-role-suggestion-copy">
+                      <span className="improve-role-suggestion-title">{suggestion.value}</span>
+                      <span className="improve-role-suggestion-kind">{suggestion.kind}</span>
+                    </span>
+                    <span className="improve-role-suggestion-count">
+                      {suggestion.count} {suggestion.count === 1 ? 'job' : 'jobs'}
+                    </span>
+                  </button>
+                )) : (
+                  <div className="improve-role-suggestion-empty">No matching target roles or skills.</div>
+                )}
+              </div>
+            )}
+          </div>
           <button
             type="button"
-            onClick={handleRunFixMyResume}
+            onClick={() => handleRunFixMyResume()}
             disabled={loadingAi}
             className="ai-btn-primary improve-generate-button"
           >

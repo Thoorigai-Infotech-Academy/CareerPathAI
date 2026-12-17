@@ -93,6 +93,19 @@ class Job(Base):
     applications = relationship("Application", back_populates="job")
 
 
+class RapidApiJobIdentity(Base):
+    __tablename__ = "rapidapi_job_identities"
+
+    provider = Column(String(40), primary_key=True)
+    external_job_id = Column(String(255), primary_key=True)
+    job_id = Column(
+        Integer,
+        ForeignKey("jobs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+
 # 4. SKILLS TABLE
 class Skill(Base):
     __tablename__ = "skills"

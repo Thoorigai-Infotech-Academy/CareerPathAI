@@ -166,6 +166,62 @@
   font-size: 13px;
 }
 
+.learning-skills-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.learning-skills-toggle {
+  margin-left: auto;
+  padding: 5px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #fca5a5;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.learning-skills-toggle:hover {
+  border-color: rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.15);
+  color: #fecaca;
+}
+
+.learning-skills-toggle:focus-visible {
+  outline: 2px solid #f87171;
+  outline-offset: 3px;
+}
+
+.learning-missing-skills-toggle {
+  margin-top: 12px;
+  padding: 5px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.learning-missing-skills-toggle:hover {
+  border-color: rgba(239, 68, 68, 0.62);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+}
+
+.learning-missing-skills-toggle:focus-visible {
+  outline: 2px solid #f87171;
+  outline-offset: 3px;
+}
+
 @media (max-width: 620px) {
   .learning-target-role {
     width: 100%;

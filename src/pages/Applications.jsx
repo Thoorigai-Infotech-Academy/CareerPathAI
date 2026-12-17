@@ -27,6 +27,19 @@ const formatStatusLabel = (status = '') => {
   return STATUS_OPTIONS.find((opt) => opt.toLowerCase() === s) || status;
 };
 
+const getApplicationAtsScore = (application) => {
+  if (Number.isFinite(application.ats_score)) return application.ats_score;
+  if (typeof application.notes !== 'string') return null;
+
+  try {
+    const notes = JSON.parse(application.notes);
+    const score = notes?._careerpath_live_job?.ats_score;
+    return Number.isFinite(score) ? score : null;
+  } catch {
+    return null;
+  }
+};
+
 const mapApplications = (appList, jobs) => {
   const jobsMap = new Map(jobs.map((job) => [job.id, job]));
   return appList.map((app) => {
@@ -38,6 +51,7 @@ const mapApplications = (appList, jobs) => {
       company: job.company || '',
       applyUrl: job.source_url || '',
       status: formatStatusLabel(app.status),
+      atsScore: getApplicationAtsScore(app),
     };
   });
 };
@@ -251,6 +265,11 @@ export default function Applications() {
               <div>
                 <div style={{ fontSize: '17px', fontWeight: '700', color: '#f8fafc' }}>{app.jobTitle}</div>
                 {app.company && <div style={{ fontSize: '15px', color: '#b0bdcf', marginTop: '3px' }}>{app.company}</div>}
+                {app.atsScore !== null && (
+                  <div style={{ fontSize: '13px', color: '#67e8f9', marginTop: '5px' }}>
+                    ATS match: {app.atsScore}%
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>

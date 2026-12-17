@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import ResumeUpload from './pages/ResumeUpload';
 import Analysis from './pages/Analysis';
 import Jobs from './pages/Jobs';
+import LiveJobs from './pages/LiveJobs';
 import Improve from './pages/Improve';
 import Learning from './pages/Learning';
 import Applications from './pages/Applications';
@@ -107,6 +108,7 @@ export default function App() {
           <Route path="/resume" element={<ProtectedPage user={user} onLogout={handleLogout}><ResumeUpload /></ProtectedPage>} />
           <Route path="/analysis" element={<ProtectedPage user={user} onLogout={handleLogout}><Analysis /></ProtectedPage>} />
           <Route path="/jobs" element={<ProtectedPage user={user} onLogout={handleLogout}><Jobs /></ProtectedPage>} />
+          <Route path="/live-jobs" element={<ProtectedPage user={user} onLogout={handleLogout}><LiveJobs /></ProtectedPage>} />
           <Route path="/improve" element={<ProtectedPage user={user} onLogout={handleLogout}><Improve /></ProtectedPage>} />
           <Route path="/learning" element={<ProtectedPage user={user} onLogout={handleLogout}><Learning /></ProtectedPage>} />
           <Route path="/applications" element={<ProtectedPage user={user} onLogout={handleLogout}><Applications /></ProtectedPage>} />

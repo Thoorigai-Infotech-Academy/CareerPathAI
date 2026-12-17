@@ -1,3 +1,11 @@
+import { getJobSearchIndex } from './jobSearch.js';
+import {
+  getCachedSuggestions,
+  getSearchDatasetKey,
+  normalizeSearchQuery,
+  setCachedSuggestions,
+} from './searchCache.js';
+
 export const INITIAL_TARGET_ROLE_SEARCH = '';
 export const TARGET_ROLE_SEARCH_PLACEHOLDER = 'Search your Skill Gaps & Learning Plan';
 const TARGET_ROLE_SESSION_KEY_PREFIX = 'careerpath:learning-target-role:v1:';
@@ -11,41 +19,41 @@ const getSessionStorage = () => {
   }
 };
 
-const getSearchFields = (job) => [
-  job.title,
-  job.role,
-  job.roleCategory,
-  job.role_category,
-  job.category,
-  job.job_role,
-  job.company,
-].filter((value) => typeof value === 'string' && value.trim() !== '')
-  .map((value) => value.toLowerCase());
-
 const getQueryTokens = (query) => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
 const matchesQuery = (fields, tokens) => (
   tokens.every((token) => fields.some((field) => field.includes(token)))
 );
 
-const hasWordPrefixMatch = (fields, tokens) => (
-  tokens.some((token) => fields.some((field) => (
-    (field.match(/[\p{L}\p{N}]+/gu) || []).some((word) => word.startsWith(token))
-  )))
+const hasWordPrefixMatch = (words, tokens) => (
+  tokens.some((token) => words.some((word) => word.startsWith(token)))
 );
 
-export const filterTargetJobs = (jobs, query) => {
-  const tokens = getQueryTokens(query);
+export const filterTargetJobs = (
+  jobs,
+  query,
+  datasetKey = getSearchDatasetKey('job-search', jobs),
+  indexDatasetKey = datasetKey,
+) => {
+  const normalizedQuery = normalizeSearchQuery(query);
+  const tokens = getQueryTokens(normalizedQuery);
   if (tokens.length === 0) return jobs;
 
-  return jobs
-    .map((job, index) => {
-      const fields = getSearchFields(job);
+  const cachedSuggestions = getCachedSuggestions(datasetKey, normalizedQuery);
+  if (cachedSuggestions !== undefined) return cachedSuggestions;
+
+  const filteredJobs = getJobSearchIndex(jobs, indexDatasetKey)
+    .map(({ job, index, normalizedFields, targetRoleSearchWords }) => {
+      const searchFields = [
+        ...normalizedFields.title,
+        ...normalizedFields.role,
+        ...normalizedFields.company,
+      ];
       return {
         job,
         index,
-        matches: matchesQuery(fields, tokens),
-        prefixMatch: hasWordPrefixMatch(fields, tokens),
+        matches: matchesQuery(searchFields, tokens),
+        prefixMatch: hasWordPrefixMatch(targetRoleSearchWords, tokens),
       };
     })
     .filter((entry) => entry.matches)
@@ -53,6 +61,8 @@ export const filterTargetJobs = (jobs, query) => {
       Number(second.prefixMatch) - Number(first.prefixMatch) || first.index - second.index
     ))
     .map((entry) => entry.job);
+  setCachedSuggestions(datasetKey, normalizedQuery, filteredJobs);
+  return filteredJobs;
 };
 
 export const getTargetJobOptionContent = (job) => ({

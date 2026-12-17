@@ -1,7 +1,16 @@
 import re
+from html.parser import HTMLParser
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Sequence
 
-from career_ai import enrich_job_with_gemini
+
+def enrich_job_with_gemini(**kwargs):
+    try:
+        from career_ai import enrich_job_with_gemini as enrich
+    except ImportError as error:
+        raise RuntimeError("Gemini job enrichment is unavailable.") from error
+    return enrich(**kwargs)
 
 PLACEHOLDER_VALUES = {
     "",
@@ -88,6 +97,225 @@ def clean_job_text(value: Any, max_length: int | None = None) -> str:
     return text[:max_length].strip() if max_length else text
 
 
+class _JobDescriptionHTMLParser(HTMLParser):
+    _BLOCK_TAGS = {
+        "address", "article", "blockquote", "dd", "div", "dl", "dt", "h1",
+        "h2", "h3", "h4", "h5", "h6", "hr", "li", "ol", "p", "section",
+        "table", "tr", "ul",
+    }
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.suppressed_tags: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        _ = attrs
+        if tag in {"script", "style"}:
+            self.suppressed_tags.append(tag)
+        elif not self.suppressed_tags:
+            if tag == "br":
+                self.parts.append("\n")
+            elif tag in self._BLOCK_TAGS:
+                self.parts.append("\n")
+                if tag == "li":
+                    self.parts.append("• ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.suppressed_tags:
+            self.suppressed_tags.remove(tag)
+        elif not self.suppressed_tags and tag in self._BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self.suppressed_tags:
+            self.parts.append(data)
+
+
+_JOB_DESCRIPTION_BOILERPLATE = re.compile(
+    r"\b(?:equal opportunity employer|equal employment opportunity|eeo|"
+    r"affirmative action|about us|about the company|who we are|company overview|"
+    r"our culture|our mission|why join us|perks\s*(?:&|and)\s*benefits)\b",
+    re.IGNORECASE,
+)
+_JOB_DESCRIPTION_SENTENCE_TERMS = re.compile(
+    r"\b(?:seeking|hiring|role|position|responsibilit(?:y|ies)|dut(?:y|ies)|"
+    r"develop|design|build|maintain|lead|manage|implement|analy[sz]e|support|"
+    r"collaborate|deliver|create|test|deploy|architect|ensure|requirement|"
+    r"qualification|experience|proficien(?:t|cy)|skills?|knowledge|years?|"
+    r"degree|bachelor|master|familiar|ability|tech stack|technologies)\b",
+    re.IGNORECASE,
+)
+
+
+def _description_heading_kind(line: str) -> str | None:
+    heading = re.sub(r"^[\s•*#-]+|[\s:：]+$", "", line).strip()
+    normalized = re.sub(r"\s+", " ", heading.casefold().replace("’", "'"))
+    if not normalized:
+        return None
+
+    if _JOB_DESCRIPTION_BOILERPLATE.search(normalized) or re.match(
+        r"^about\s+(?!the role\b|this role\b|the position\b|this position\b).+",
+        normalized,
+    ):
+        return "discard"
+
+    if normalized in {
+        "about the role", "about this role", "role summary", "position summary",
+        "job summary", "role overview", "position overview", "job overview",
+        "role purpose", "position purpose", "job purpose", "purpose", "the role",
+        "role description", "job description", "the opportunity", "position details",
+        "summary",
+    }:
+        return "summary"
+    if re.match(
+        r"^(?:key\s+)?responsibilit(?:y|ies)\b|^what you(?:'|’)ll do\b|"
+        r"^your responsibilities\b|^duties\b|^day[- ]to[- ]day\b|^what you will do\b",
+        normalized,
+    ):
+        return "responsibilities"
+    if re.match(
+        r"^(?:required\s+|preferred\s+|minimum\s+)?qualifications?\b|"
+        r"^(?:required\s+|preferred\s+|technical\s+)?requirements?\b|"
+        r"^experience(?:\s+required)?\b|"
+        r"^(?:(?:required|preferred|technical)\s+)?skills\b|"
+        r"^tech(?:nical)?\s+stack\b|"
+        r"^what we(?:'|’)re looking for\b|^what we are looking for\b|"
+        r"^what you (?:will |(?:'|’)ll )?bring\b|^must[- ]haves?\b|^education\b",
+        normalized,
+    ):
+        return "qualifications"
+    return None
+
+
+def _is_description_heading(line: str) -> bool:
+    if line.lstrip().startswith("•"):
+        return False
+    heading = line.strip()
+    if not heading or len(heading) > 90 or re.search(r"[.!?]$", heading):
+        return False
+    return (
+        heading.endswith((":", "："))
+        or heading.isupper()
+        or heading.istitle()
+        or _description_heading_kind(heading) in {
+            "summary", "responsibilities", "qualifications",
+        }
+    )
+
+
+def _clean_description_line(line: str) -> str:
+    cleaned = re.sub(r"\s+", " ", line).strip()
+    if cleaned.startswith(("* ", "- ", "• ")):
+        return f"• {cleaned[2:].strip()}"
+    return cleaned
+
+
+def _without_boilerplate_sentences(line: str) -> str:
+    is_bullet = line.startswith("• ")
+    content = line[2:].strip() if is_bullet else line
+    sentences = [
+        sentence.strip()
+        for sentence in re.split(r"(?<=[.!?])\s+", content)
+        if sentence.strip() and not _JOB_DESCRIPTION_BOILERPLATE.search(sentence)
+    ]
+    cleaned = " ".join(sentences)
+    return f"• {cleaned}" if is_bullet and cleaned else cleaned
+
+
+def clean_job_description(raw_html_or_text: Any) -> str:
+    """Keep role-specific job description sections and remove company boilerplate."""
+    if not isinstance(raw_html_or_text, str) or not raw_html_or_text.strip():
+        return ""
+
+    parser = _JobDescriptionHTMLParser()
+    parser.feed(raw_html_or_text)
+    parsed_text = "".join(parser.parts)
+    lines = [_clean_description_line(line) for line in parsed_text.splitlines()]
+    lines = [line for line in lines if line]
+
+    sections: list[tuple[str, str, list[str]]] = []
+    current_kind = "discard"
+    current_heading = ""
+    current_content: list[str] = []
+    has_job_heading = False
+
+    for line in lines:
+        is_heading = _is_description_heading(line)
+        heading_kind = _description_heading_kind(line) if is_heading else None
+        if is_heading:
+            if current_heading or current_content:
+                sections.append((current_kind, current_heading, current_content))
+            current_kind = heading_kind or "discard"
+            current_heading = line.strip(" :：")
+            current_content = []
+            has_job_heading = has_job_heading or heading_kind in {
+                "summary", "responsibilities", "qualifications",
+            }
+        else:
+            current_content.append(line)
+    if current_heading or current_content:
+        sections.append((current_kind, current_heading, current_content))
+
+    if has_job_heading:
+        retained: list[str] = []
+        for kind, heading, content in sections:
+            if kind not in {"summary", "responsibilities", "qualifications"}:
+                continue
+            if heading:
+                retained.append(heading)
+            retained.extend(
+                cleaned for cleaned in map(_without_boilerplate_sentences, content)
+                if cleaned
+            )
+        return "\n".join(retained).strip()
+
+    retained_sentences: list[str] = []
+    for section in sections:
+        content = section[2]
+        for paragraph in content:
+            for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
+                sentence = sentence.strip()
+                if not sentence or _JOB_DESCRIPTION_BOILERPLATE.search(sentence):
+                    continue
+                if re.match(r"^(?:at|join)\s+[A-Z][\w&.-]*(?:\s|,)", sentence):
+                    continue
+                if _JOB_DESCRIPTION_SENTENCE_TERMS.search(sentence):
+                    retained_sentences.append(sentence)
+    return "\n".join(retained_sentences).strip()
+
+
+def _normalize_datetime(value: Any) -> str | None:
+    parsed: datetime | None = None
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        timestamp = float(value)
+        if abs(timestamp) >= 100_000_000_000:
+            timestamp /= 1000
+        try:
+            parsed = datetime.fromtimestamp(timestamp, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    elif isinstance(value, str) and value.strip():
+        timestamp_text = value.strip()
+        if re.fullmatch(r"-?\d+(?:\.\d+)?", timestamp_text):
+            return _normalize_datetime(float(timestamp_text))
+        try:
+            parsed = datetime.fromisoformat(timestamp_text.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                parsed = parsedate_to_datetime(timestamp_text)
+            except (TypeError, ValueError, OverflowError):
+                return None
+
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def infer_job_type(title: str, raw_type: Any = "", raw_exp: Any = "") -> str:
     """Infer non-empty job_type from explicit type or job title."""
     explicit_type = clean_job_text(raw_type)
@@ -97,9 +325,9 @@ def infer_job_type(title: str, raw_type: Any = "", raw_exp: Any = "") -> str:
             return "Internship"
         if re.search(r"\bcontract(?:or)?\b|\bfreelance\b|\btemporary\b", lowered):
             return "Contract"
-        if re.search(r"\bpart[- ]?time\b", lowered):
+        if re.search(r"\bpart[- _]?time\b", lowered):
             return "Part-time"
-        if re.search(r"\bfull[- ]?time\b|\bpermanent\b", lowered):
+        if re.search(r"\bfull[- _]?time\b|\bpermanent\b", lowered):
             return "Full-time"
         if re.search(r"\bon[- ]?site\b", lowered):
             return "On-site"
@@ -126,6 +354,32 @@ def _parse_non_negative_int(value: Any) -> int | None:
     return None
 
 
+def _infer_description_experience(description: str) -> str | None:
+    lowered = description.lower()
+    year_range = re.search(
+        r"\b(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*(?:years?|yrs?)\b",
+        lowered,
+    )
+    if year_range:
+        return f"{year_range.group(1)}-{year_range.group(2)} years"
+
+    minimum = re.search(
+        r"\b(?:minimum(?: of)?|at least)\s*(\d+(?:\.\d+)?)\s*(?:\+|plus)?\s*(?:years?|yrs?)\b",
+        lowered,
+    )
+    if minimum:
+        return f"{minimum.group(1)}+ years"
+
+    experience = re.search(
+        r"\b(\d+(?:\.\d+)?)\s*(?:\+|plus)?\s*(?:years?|yrs?)\s+"
+        r"(?:of\s+)?(?:professional\s+)?experience\b",
+        lowered,
+    )
+    if experience:
+        return f"{experience.group(1)}+ years"
+    return None
+
+
 def infer_experience(
     title: str,
     raw_exp: Any = "",
@@ -133,6 +387,22 @@ def infer_experience(
     max_exp: Any = None,
 ) -> str:
     """Infer non-empty experience level from explicit values or job title."""
+    if isinstance(raw_exp, dict):
+        raw_exp_label = raw_exp.get("required_experience") or raw_exp.get("experience")
+        explicit_experience = (
+            clean_job_text(raw_exp_label, max_length=50)
+            if isinstance(raw_exp_label, str) else ""
+        )
+        if explicit_experience:
+            return explicit_experience
+
+        months = raw_exp.get("required_experience_in_months")
+        if isinstance(months, (int, float)) and months >= 0:
+            years = months / 12
+            return f"{years:g}+ years" if years else "0 years"
+        if raw_exp.get("no_experience_required") is True:
+            return "0 years"
+
     explicit_exp = clean_job_text(raw_exp, max_length=50)
     if explicit_exp:
         return explicit_exp
@@ -280,35 +550,76 @@ def normalize_job_record(
         max_length=150,
     )
     company = clean_job_text(
-        raw.get("company") or raw.get("company_name") or raw.get("Company"),
+        raw.get("company")
+        or raw.get("company_name")
+        or raw.get("employer_name")
+        or raw.get("Company"),
         max_length=150,
     )
+    raw_location = (
+        raw.get("location")
+        or raw.get("job_location")
+        or raw.get("candidate_required_location")
+        or raw.get("Location")
+        or (
+            "Remote"
+            if raw.get("job_is_remote") is True
+            or raw.get("remote") is True
+            or raw.get("is_remote") is True
+            else ""
+        )
+    )
+    if isinstance(raw_location, (list, tuple, set)):
+        raw_location = ", ".join(str(part) for part in raw_location)
     location = infer_location(
         title=title,
-        raw_location=raw.get("location") or raw.get("Location"),
-        city=raw.get("city"),
-        state=raw.get("state"),
-        country=raw.get("country"),
-    )
-    experience = infer_experience(
-        title=title,
-        raw_exp=raw.get("experience") or raw.get("Experience"),
-        min_exp=raw.get("min_experience_years"),
-        max_exp=raw.get("max_experience_years"),
-    )
-    job_type = infer_job_type(
-        title=title,
-        raw_type=raw.get("job_type") or raw.get("type"),
-        raw_exp=experience,
+        raw_location=raw_location,
+        city=raw.get("city") or raw.get("job_city"),
+        state=raw.get("state") or raw.get("job_state"),
+        country=raw.get("country") or raw.get("job_country"),
     )
     raw_description = clean_job_text(
         raw.get("description") or raw.get("job_description"),
-        max_length=4000,
+        max_length=20000,
+    )
+    raw_experience = (
+        raw.get("experience")
+        or raw.get("Experience")
+        or raw.get("job_required_experience")
+        or raw.get("experience_requirement")
+        or raw.get("required_experience")
+    )
+    min_experience = raw.get("min_experience_years") or raw.get("job_min_experience_years")
+    max_experience = raw.get("max_experience_years") or raw.get("job_max_experience_years")
+    experience = infer_experience(
+        title=title,
+        raw_exp=raw_experience,
+        min_exp=min_experience,
+        max_exp=max_experience,
+    )
+    if not raw_experience and min_experience is None and max_experience is None:
+        experience = _infer_description_experience(raw_description) or experience
+    raw_job_type = (
+        raw.get("job_type")
+        or raw.get("job_employment_type")
+        or raw.get("job_types")
+        or raw.get("type")
+    )
+    if isinstance(raw_job_type, (list, tuple, set)):
+        raw_job_type = " ".join(str(item) for item in raw_job_type)
+    job_type = infer_job_type(
+        title=title,
+        raw_type=raw_job_type,
+        raw_exp=experience,
     )
     specialization = clean_job_text(raw.get("specialization_required"))
     degree_required = clean_job_text(raw.get("degree_required"))
     skills = extract_and_infer_skills(
-        raw.get("skills") or raw.get("Skills") or raw.get("key_skills"),
+        raw.get("skills")
+        or raw.get("Skills")
+        or raw.get("key_skills")
+        or raw.get("job_required_skills")
+        or raw.get("tags"),
         title=title,
         description=raw_description,
         specialization=specialization,
@@ -348,9 +659,30 @@ def normalize_job_record(
         raw.get("source_url")
         or raw.get("url")
         or raw.get("job_url")
+        or raw.get("apply_url")
+        or raw.get("job_apply_link")
         or raw.get("apply_link")
         or raw.get("link"),
         max_length=500,
+    )
+    posted_at = None
+    for timestamp_field in (
+        "job_posted_at_datetime_utc",
+        "job_posted_at_timestamp",
+        "publication_date",
+        "created_at",
+        "posted_at",
+    ):
+        if timestamp_field not in raw:
+            continue
+        posted_at = _normalize_datetime(raw[timestamp_field])
+        if posted_at is not None:
+            break
+    expires_at = _normalize_datetime(
+        raw.get("job_offer_expiration_datetime_utc")
+        or raw.get("job_offer_expiration_timestamp")
+        or raw.get("expires_at")
+        or raw.get("valid_through")
     )
 
     return {
@@ -362,4 +694,6 @@ def normalize_job_record(
         "description": description,
         "source_url": source_url or None,
         "skills": skills,
+        "posted_at": posted_at,
+        "expires_at": expires_at,
     }

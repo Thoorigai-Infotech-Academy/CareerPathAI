@@ -182,6 +182,7 @@
 .jobs-filter-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
 }
@@ -919,6 +920,26 @@
   overflow-wrap: anywhere;
 }
 
+.jobs-card-title-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jobs-card-title-button:hover {
+  color: #67e8f9;
+  text-decoration: underline;
+}
+
+.jobs-card-title-button:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 3px;
+}
+
 .jobs-card-company {
   margin-top: 3px;
   color: #9eacc0;
@@ -1004,6 +1025,11 @@
 
 .jobs-card-details .jobs-match-error {
   color: #fca5a5;
+}
+
+.jobs-card-full-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .jobs-card-source {

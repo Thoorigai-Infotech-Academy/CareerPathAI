@@ -115,6 +115,56 @@ Example:
 Example:
 `/api/jobs/?search=Python&location=Chennai`
 
+### Load Live Jobs
+- Method: GET
+- Endpoint: `/api/jobs/live`
+- Authentication: `careerpath_session` HTTP-only cookie
+- Optional query parameters:
+  - `query` (defaults to `software engineer` for RapidAPI search)
+  - `location`
+  - `page` (defaults to `1`)
+  - `limit` (defaults to `50`, maximum `100` jobs per page)
+  - `num_pages` (defaults to `1`, maximum `10`)
+
+The response contains `source` (`rapidapi`, `remotive`, `arbeitnow`,
+`remotive+arbeitnow`, or `fallback`), `jobs`, `page`, `num_pages`, and
+`has_more`. If RapidAPI fails or is not configured, the endpoint tries
+Remotive and Arbeitnow before using stored jobs. Live listings are filtered
+against existing records by stored provider ID, apply URL, and normalized
+title/company. Fresh listings are stored so the existing job-match and ATS
+scoring endpoints can process them. Supabase jobs are returned only when all
+live providers fail, with `source: "fallback"`. Configure `RAPIDAPI_KEY` and
+optionally `RAPIDAPI_HOST` in `backend/.env`; the host defaults to
+`jsearch-ninja1.p.rapidapi.com`.
+
+The public-provider fallback searches Remotive with `search={query}` and
+requests Arbeitnow with `page={page}`. Provider names are reported in `source`
+so the Jobs page can identify where fresh listings came from. Provider results
+older than 30 days or marked expired/closed are excluded. Live job objects
+include normalized `posted_at`, optional `expires_at`, and `is_live: true`;
+database fallback objects have `is_live: false`. `page` has no fixed upper
+bound, allowing continuous pagination without a 20-job total cap.
+
+### Load Standalone Live Jobs
+- Method: GET
+- Endpoint: `/api/jobs/live/standalone`
+- Authentication: `careerpath_session` HTTP-only cookie
+- Optional query parameters:
+  - `query`
+  - `location`
+  - `page` (defaults to `1`)
+  - `limit` (defaults to `50`, maximum `100`)
+
+This endpoint fetches directly from RapidAPI when `RAPIDAPI_KEY` is configured,
+then falls back to Remotive and Arbeitnow. It never reads or writes the `jobs`,
+`job_skills`, or provider-identity tables; provider listings and ATS match scores
+are calculated in memory against the authenticated user's latest parsed resume.
+Descriptions are reduced to role-specific content, and expired or older-than-30
+day listings are excluded. Missing posting dates remain `null`. The response
+includes `jobs`, `source`, `page`, `limit`, and `has_more`.
+Raw provider listings are cached in process memory for 900 seconds by query,
+location, page, and limit; ATS scores are recalculated per authenticated user.
+
 ### Create Job
 - Method: POST
 - Endpoint: `/api/jobs/`
@@ -219,6 +269,19 @@ Request:
   "notes": "Interested in this job"
 }
 ```
+
+### Save or Apply to a Live Job
+- Method: POST
+- Endpoint: `/api/applications/live`
+- Authentication: `careerpath_session` HTTP-only cookie
+
+The request includes `status` (`saved` or `applied`), job details (`title`,
+`company`, `location`, `job_type`, `description`, `skills`), and optional
+`apply_url`, `source`, `external_id`, `job_id`, and `ats_score`. The endpoint
+reuses an integer job ID when valid, otherwise matches the title and company
+before inserting a single `jobs` record. It then inserts or updates the
+authenticated user's application. ATS score and source metadata are stored
+alongside the application notes without requiring a schema migration.
 
 ### Get User Applications
 - Method: GET
