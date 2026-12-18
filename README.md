@@ -3,7 +3,7 @@
   <h1>CareerPath AI</h1>
   <p>A career planning workspace for resume insights, skill gaps, job matching, learning paths, and application tracking.</p>
   <p>
-    <a href="https://github.com/smile18krishna-creator/careerpath-ai-/actions/workflows/ci.yml"><img src="https://github.com/smile18krishna-creator/careerpath-ai-/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+    <a href="https://github.com/smile18krishna-creator/careerpath-ai-/actions/workflows/ci.yml"/a>
     <img src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white" alt="React 19" />
     <img src="https://img.shields.io/badge/FastAPI-Python-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
     <img src="https://img.shields.io/badge/Database-Supabase-3ECF8E?logo=supabase&logoColor=white" alt="Supabase" />
