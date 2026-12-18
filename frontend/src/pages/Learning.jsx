@@ -387,7 +387,7 @@ export default function Learning() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '26px' }}>
+      <div className="learning-skills-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '26px' }}>
         <div className="ai-card" style={{ padding: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#6ee7b7', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <CheckCircle2 size={17} color="#10b981" /> Skills Already Present

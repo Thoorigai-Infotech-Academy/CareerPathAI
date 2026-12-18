@@ -57,6 +57,14 @@ body {
   overflow: hidden;
 }
 
+.app-mobile-topbar {
+  display: contents;
+}
+
+.app-mobile-brand {
+  display: none;
+}
+
 .app-sidebar {
   box-sizing: border-box;
   width: 240px;
@@ -287,10 +295,6 @@ body {
   border-radius: 50%;
   background: #2dd4bf;
   pointer-events: none;
-}
-
-.app-sidebar-toggle-route-icon {
-  flex: 0 0 auto;
 }
 
 @media (max-width: 760px) {
@@ -3021,10 +3025,7 @@ body {
 
 /* Remaining routed-page Soft Aurora shell */
 .login-page {
-  background:
-    radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.12), transparent 28rem),
-    radial-gradient(circle at 88% 92%, rgba(20, 184, 166, 0.10), transparent 30rem),
-    var(--color-bg) !important;
+  background: transparent !important;
 }
 
 .login-page .login-card {
@@ -3592,4 +3593,224 @@ body {
   outline: 2px solid #a78bfa !important;
   outline-offset: 2px !important;
   box-shadow: none !important;
+}
+
+@media (max-width: 768px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  #root .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    min-width: 0;
+  }
+
+  #root .app-main {
+    padding: 22px 16px 24px;
+  }
+
+  #root .app-content-container,
+  #root .app-content-container > * {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #root .app-content-container :is(
+    .dashboard-kpi-grid,
+    .dashboard-match-columns,
+    .dashboard-opportunity-breakdown,
+    .analysis-dashboard-grid,
+    .analysis-assessment-grid,
+    .resume-upload-grid,
+    .jobs-filter-grid,
+    .jobs-results-grid,
+    .live-jobs-filters,
+    .live-jobs-grid,
+    .improve-comparison,
+    .improve-details,
+    .learning-skills-grid
+  ) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  #root .analysis-assessment-card {
+    grid-column: auto;
+  }
+
+  #root .app-content-container :is(
+    .dashboard-page-header,
+    .resume-upload-header,
+    .analysis-header,
+    .improve-header,
+    .live-jobs-header,
+    .applications-page-header
+  ) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  #root .app-content-container :is(
+    .analysis-header-actions,
+    .improve-controls,
+    .live-jobs-header-actions
+  ) {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  #root .app-content-container :is(.jobs-search-row, .jobs-results-heading) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #root .app-content-container :is(
+    .jobs-search-container,
+    .jobs-filter-panel,
+    .live-jobs-search
+  ) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #root .app-content-container :is(.jobs-card-heading, .live-job-card-heading) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  #root .app-content-container :is(
+    .jobs-filter-actions,
+    .jobs-card-actions,
+    .dashboard-job-actions,
+    .improve-actions,
+    .live-job-actions,
+    .learning-study-actions
+  ) {
+    flex-wrap: wrap;
+  }
+
+  #root .applications-page form.ai-card {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  #root .applications-page .ai-card:not(form) {
+    align-items: flex-start;
+  }
+
+  #root .applications-page .ai-card:not(form) > div:last-child {
+    width: 100%;
+    justify-content: flex-start !important;
+  }
+
+  #root .login-page {
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    padding: 16px !important;
+  }
+
+  #root .login-page .login-card {
+    width: 100% !important;
+    max-width: min(410px, 92vw) !important;
+    padding: 30px 22px !important;
+  }
+
+  #root .learning-study-panel {
+    padding: 18px;
+  }
+
+  #root .learning-target-role {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  #root .app-main {
+    padding: 76px 16px 24px;
+  }
+
+  #root .app-mobile-topbar {
+    position: fixed;
+    z-index: 50;
+    top: 0;
+    right: 0;
+    left: 0;
+    display: flex;
+    height: 60px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--color-border);
+    background: rgba(11, 15, 26, 0.88);
+    backdrop-filter: blur(var(--surface-blur));
+  }
+
+  #root .app-mobile-brand {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  #root .app-mobile-brand img {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    object-fit: contain;
+  }
+
+  #root .app-shell .app-mobile-topbar .app-sidebar-toggle,
+  #root .app-shell:not(.is-sidebar-closed) .app-mobile-topbar .app-sidebar-toggle {
+    position: relative;
+    top: auto !important;
+    left: auto !important;
+    width: 44px;
+    height: 44px;
+    margin: 0 !important;
+    border-radius: 12px;
+  }
+
+  #root .app-sidebar {
+    top: 68px;
+    bottom: 12px;
+    left: 12px;
+    width: min(calc(90vw - 12px), 320px);
+    height: auto;
+  }
+
+  #root .app-shell.is-sidebar-closed .app-sidebar {
+    width: min(calc(90vw - 12px), 320px);
+  }
+
+  #root .app-sidebar-backdrop {
+    top: 60px;
+  }
+
+  #root .app-content-container > *,
+  #root .app-content-container .ai-card,
+  #root .app-content-container .jobs-result-card,
+  #root .app-content-container .live-job-card,
+  #root .app-content-container .improve-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #root .app-content-container button:not(.app-sidebar-backdrop),
+  #root .app-content-container input,
+  #root .app-content-container select,
+  #root .app-content-container textarea {
+    min-height: 44px;
+  }
+
+  #root .improve-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }

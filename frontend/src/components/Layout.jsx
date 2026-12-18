@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
 import {
   LayoutDashboard,
   FileUp,
@@ -56,8 +56,6 @@ export default function Layout({ user, onLogout, children }) {
   const activeNavItem = navItems.find(({ to }) => (
     location.pathname === to || location.pathname.startsWith(`${to}/`)
   )) || navItems[0];
-  const ActiveRouteIcon = activeNavItem.icon;
-
   useEffect(() => {
     const mobileLayout = window.matchMedia(MOBILE_LAYOUT_QUERY);
     const handleViewportChange = (event) => {
@@ -172,23 +170,31 @@ export default function Layout({ user, onLogout, children }) {
         />
       )}
 
-      <button
-        type="button"
-        className={`app-sidebar-toggle${!sidebarOpen && isMobile ? ' is-mobile-collapsed' : ''}`}
-        onClick={handleToggleSidebar}
-        aria-label={sidebarOpen
-          ? 'Collapse navigation'
-          : `Expand navigation. Current page: ${activeNavItem.label}.`}
-        aria-controls="app-sidebar"
-        aria-expanded={sidebarOpen}
-        title={sidebarOpen ? 'Collapse navigation' : `Current page: ${activeNavItem.label}. Expand navigation`}
-      >
-        {sidebarOpen
-          ? <BrandIcon Icon={ChevronLeft} colors={['#22d3ee', '#6366f1']} size={18} />
-          : isMobile
-            ? <BrandIcon Icon={ActiveRouteIcon} colors={activeNavItem.colors} size={18} className="app-sidebar-toggle-route-icon" />
-            : <BrandIcon Icon={ChevronRight} colors={['#22d3ee', '#6366f1']} size={18} />}
-      </button>
+      <div className="app-mobile-topbar">
+        <div className="app-mobile-brand">
+          <img src={careerPathLogo} alt="" />
+          <span>CareerPath AI</span>
+        </div>
+        <button
+          type="button"
+          className={`app-sidebar-toggle${!sidebarOpen && isMobile ? ' is-mobile-collapsed' : ''}`}
+          onClick={handleToggleSidebar}
+          aria-label={sidebarOpen
+            ? 'Collapse navigation'
+            : `Expand navigation. Current page: ${activeNavItem.label}.`}
+          aria-controls="app-sidebar"
+          aria-expanded={sidebarOpen}
+          title={sidebarOpen ? 'Collapse navigation' : `Current page: ${activeNavItem.label}. Expand navigation`}
+        >
+          {isMobile
+            ? sidebarOpen
+              ? <X size={20} aria-hidden="true" />
+              : <Menu size={20} aria-hidden="true" />
+            : sidebarOpen
+              ? <BrandIcon Icon={ChevronLeft} colors={['#22d3ee', '#6366f1']} size={18} />
+              : <BrandIcon Icon={ChevronRight} colors={['#22d3ee', '#6366f1']} size={18} />}
+        </button>
+      </div>
 
       <main
         className="app-main"

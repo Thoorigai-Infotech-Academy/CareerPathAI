@@ -110,13 +110,32 @@ export default function Login({ onLogin, authError = '' }) {
         justifyContent: 'center',
         padding: '20px',
         overflow: 'hidden',
-        background: '#030a0c',
+        background: 'transparent',
       }}
     >
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        aria-hidden="true"
+        tabIndex={-1}
+        src="/careerpath-login-background.mp4"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          width: '100vw',
+          height: '100vh',
+          objectFit: 'cover',
+          zIndex: -1,
+          filter: 'none',
+        }}
+      />
       <div
         className="ai-card login-card"
         style={{
           position: 'relative',
+          zIndex: 1,
           width: '100%',
           maxWidth: '410px',
           padding: '40px 32px',
