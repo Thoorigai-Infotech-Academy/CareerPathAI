@@ -254,7 +254,7 @@ export default function Analysis() {
 
   return (
     <section className="analysis-page">
-      <header className="analysis-header">
+      <header className="analysis-header analysis-page-header">
         <div>
           <h1><BrandIcon Icon={BarChart3} colors={['#8b5cf6', '#d946ef']} size={25} /> Resume Analysis</h1>
           <p>

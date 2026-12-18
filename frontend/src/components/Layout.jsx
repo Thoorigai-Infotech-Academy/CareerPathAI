@@ -88,21 +88,20 @@ export default function Layout({ user, onLogout, children }) {
         aria-hidden={isMobile && !sidebarOpen}
         inert={isMobile && !sidebarOpen}
         style={{
-          background: 'rgba(12, 18, 31, 0.96)',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
         }}
       >
         <div className="app-sidebar-content">
-          <div className="app-sidebar-brand" style={{ alignItems: 'center', gap: '10px', padding: '0 10px 18px', borderBottom: '1px solid rgba(148, 163, 184, 0.12)', marginBottom: '16px' }}>
+          <div className="app-sidebar-brand" style={{ alignItems: 'center', gap: '10px', padding: '0 8px 18px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', marginBottom: '16px' }}>
             <img
               src={careerPathLogo}
               alt="CareerPath AI logo"
               className="sidebar-logo-icon"
               style={{ width: '36px', height: '36px', objectFit: 'contain' }}
             />
-            <span style={{ fontSize: '19px', fontWeight: '700', background: 'linear-gradient(90deg, #d946ef, #8b5cf6, #22d3ee)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+            <span style={{ fontSize: '19px', fontWeight: '700', color: '#f1f5f9' }}>
               CareerPath AI
             </span>
           </div>
@@ -122,13 +121,10 @@ export default function Layout({ user, onLogout, children }) {
                   alignItems: 'center',
                   gap: '10px',
                   padding: '10px 12px',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   textDecoration: 'none',
                   fontSize: '16px',
                   fontWeight: isActive ? '600' : '400',
-                  background: isActive ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(34, 211, 238, 0.16))' : 'transparent',
-                  border: isActive ? '1px solid rgba(34, 211, 238, 0.35)' : '1px solid transparent',
-                  color: isActive ? '#67e8f9' : '#b0bdcf',
                 })}
               >
                 <BrandIcon Icon={Icon} colors={colors} size={23} className="app-nav-icon" />
@@ -138,8 +134,8 @@ export default function Layout({ user, onLogout, children }) {
           </nav>
         </div>
 
-        <div className="app-sidebar-footer" style={{ borderTop: '1px solid rgba(148, 163, 184, 0.12)', paddingTop: '14px' }}>
-          <div style={{ fontSize: '14px', color: '#a8b5c7', padding: '0 10px 10px' }}>
+        <div className="app-sidebar-footer" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '14px' }}>
+          <div style={{ fontSize: '14px', color: '#94a3b8', padding: '0 10px 10px' }}>
             {user?.email || 'Google Account'}
           </div>
           <button

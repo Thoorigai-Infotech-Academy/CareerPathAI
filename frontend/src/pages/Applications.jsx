@@ -192,16 +192,18 @@ export default function Applications() {
   };
 
   return (
-    <div style={{ maxWidth: '940px' }}>
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
-        <BrandIcon Icon={ClipboardList} colors={['#fb923c', '#f59e0b']} size={25} />
-        Application Tracker
-      </h1>
-      <p style={{ color: '#b0bdcf', marginBottom: '22px', fontSize: '16px' }}>
-        {loading
-          ? 'Loading tracked applications...'
-          : 'Track saved jobs, access official application links, and update status (Saved, Applied, Interview, Rejected, Accepted).'}
-      </p>
+    <div className="applications-page">
+      <header className="applications-page-header">
+        <h1>
+          <BrandIcon Icon={ClipboardList} colors={['#fb923c', '#f59e0b']} size={25} />
+          Application Tracker
+        </h1>
+        <p>
+          {loading
+            ? 'Loading tracked applications...'
+            : 'Track saved jobs, access official application links, and update status (Saved, Applied, Interview, Rejected, Accepted).'}
+        </p>
+      </header>
 
       {error && (
         <div style={{ marginBottom: '16px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '15px' }}>

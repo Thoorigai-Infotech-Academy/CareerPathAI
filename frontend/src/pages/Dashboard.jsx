@@ -481,17 +481,17 @@ export default function Dashboard({ user }) {
   ];
 
   return (
-    <div style={{ maxWidth: '1080px' }}>
-      <div style={{ marginBottom: '26px' }}>
-        <h1 style={{ fontSize: '28px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+    <div className="dashboard-page">
+      <header className="dashboard-page-header">
+        <h1>
           Welcome back, {user?.name || data.candidateName}
         </h1>
-        <p style={{ color: '#b0bdcf', fontSize: '16px' }}>
+        <p>
           {loading
             ? 'Syncing live telemetry from Supabase...'
             : 'AI-powered resume intelligence, skill gap telemetry, and ranked job matches.'}
         </p>
-      </div>
+      </header>
 
       {error && (
         <div style={{ marginBottom: '18px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '10px', color: '#fca5a5', fontSize: '15px' }}>

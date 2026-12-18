@@ -322,12 +322,12 @@ export default function LiveJobs() {
           <h1>Live Jobs</h1>
           <p>Current external listings, matched to your parsed resume in memory.</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
+        <div className="live-jobs-header-actions">
           <span className="live-jobs-indicator"><span /> LIVE LISTINGS</span>
           <span style={{ color: '#aab6c7', fontSize: 12, whiteSpace: 'nowrap' }}>{syncLabel}</span>
           <button
             type="button"
-            className="live-jobs-load-more"
+            className="live-jobs-load-more ai-btn-primary"
             disabled={loading}
             onClick={handleRefresh}
           >Refresh Live Jobs</button>
@@ -421,16 +421,7 @@ export default function LiveJobs() {
                       </button>
                     </h3>
                     <span className="live-job-badge">LIVE JOB</span>
-                    <span
-                      style={{
-                        padding: '3px 7px',
-                        border: '1px solid rgba(139, 158, 183, 0.3)',
-                        borderRadius: 999,
-                        color: '#c4cfdd',
-                        fontSize: 10,
-                        fontWeight: 700,
-                      }}
-                    >{portalLabel}</span>
+                    <span className="live-job-source-badge">{portalLabel}</span>
                   </div>
                   <p className="live-job-company">{job.company}</p>
                 </div>
@@ -455,11 +446,13 @@ export default function LiveJobs() {
               <div className="live-job-actions">
                 <button
                   type="button"
+                  className="ai-btn-secondary"
                   aria-expanded={expanded}
                   onClick={() => setExpandedJobId(expanded ? '' : job.id)}
                 >{expanded ? 'Hide Details' : 'View Details'}</button>
                 <button
                   type="button"
+                  className="ai-btn-secondary"
                   disabled={Boolean(actionBusy[job.id]) || actionStatuses[job.id] === 'saved'}
                   onClick={() => handleLiveJobAction(job, 'saved')}
                 >
@@ -470,6 +463,7 @@ export default function LiveJobs() {
                     href={job.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    className="live-job-external-action ai-btn-primary"
                   >
                     Apply Externally <ExternalLink size={14} color="#f43f5e" />
                   </a>

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/careerpath-logo.png" alt="CareerPath AI" width="84" />
+  <img src="frontend/public/careerpath-logo.png" alt="CareerPath AI" width="84" />
   <h1>CareerPath AI</h1>
   <p>A career planning workspace for resume insights, skill gaps, job matching, learning paths, and application tracking.</p>
   <p>
@@ -82,11 +82,12 @@ sequenceDiagram
 ```text
 .
 ├── backend/                 # FastAPI app, SQLAlchemy models, parsers, and tests
-├── src/                     # React app, pages, components, and API clients
-├── public/                  # Static assets
+├── frontend/                # React app, assets, tests, and Vite configuration
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   └── vercel.json
 ├── .github/workflows/       # CI checks
-├── vercel.json              # React Router SPA fallback
-├── .env.example             # Frontend environment template
 └── README.md
 ```
 
@@ -94,18 +95,14 @@ sequenceDiagram
 
 Requirements: Node.js 22+ and Python 3.12+.
 
-1. Copy `.env.example` to `.env`. Set the Google OAuth client ID. For direct local Supabase uploads, also set the frontend Supabase URL and publishable key.
-<<<<<<< HEAD
-2. Copy `backend/.env.example` to `backend/.env`. Add the Google client ID and Gemini API key. To use Supabase locally, also set the database URL, project URL, service-role key, and bucket name; otherwise the API uses local SQLite and local file storage.
-3. Install frontend packages from the repository root and Start Vite from the repository root in another terminal:
-=======
+1. Copy `frontend/.env.example` to `frontend/.env`. Set the Google OAuth client ID. For direct local Supabase uploads, also set the frontend Supabase URL and publishable key.
 2. Copy `backend/.env.example` to `backend/.env`. Set the Supabase PostgreSQL `DATABASE_URL`, Google client ID, Gemini API key, project URL, service-role key, and bucket name. The API requires PostgreSQL and will fail to start if `DATABASE_URL` is missing or invalid; it does not fall back to SQLite.
-3. Install frontend packages from the repository root:
->>>>>>> main
+3. Install frontend packages and start Vite from `frontend/`:
 
    ```sh
+   cd frontend
    npm ci
-    npm run dev
+   npm run dev
    ```
 
 4. Install and start the API from `backend/`:
@@ -134,7 +131,7 @@ Connect the repository to Vercel twice, creating separate projects for the front
 
 | Setting | Value |
 | --- | --- |
-| Root directory | Repository root |
+| Root directory | `frontend` |
 | Framework | Vite |
 | Build command | `npm run build` |
 | Output directory | `dist` |
@@ -158,11 +155,11 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 Set `FRONTEND_ORIGINS` to the exact deployed frontend origin. For secure browser cookies, use frontend and API custom domains under the same site, for example `app.example.com` and `api.example.com`. Add preview origins only to Vercel's Preview environment. In Google Cloud, add the deployed frontend origin as an authorized JavaScript origin.
 
-Deploy the API first, then set its URL as `VITE_API_URL` in the frontend project and redeploy the frontend. `vercel.json` configures the SPA fallback so direct links to React Router pages resolve correctly. The signed upload flow transfers resume files directly to Supabase, avoiding Vercel Function request-body limits.
+Deploy the API first, then set its URL as `VITE_API_URL` in the frontend project and redeploy the frontend. `frontend/vercel.json` configures the SPA fallback so direct links to React Router pages resolve correctly. The signed upload flow transfers resume files directly to Supabase, avoiding Vercel Function request-body limits.
 
 ## Environment Variables
 
-Templates are provided in [`.env.example`](.env.example) and [`backend/.env.example`](backend/.env.example). Configure real values in local environment files or Vercel Project Settings; do not commit them.
+Templates are provided in [`frontend/.env.example`](frontend/.env.example) and [`backend/.env.example`](backend/.env.example). Configure real values in local environment files or Vercel Project Settings; do not commit them.
 
 | Variable | Where | Purpose |
 | --- | --- | --- |
@@ -179,13 +176,17 @@ Templates are provided in [`.env.example`](.env.example) and [`backend/.env.exam
 
 ## Quality Checks
 
-Run from the repository root unless noted otherwise:
+Run frontend checks from `frontend/` and backend checks from the repository root:
 
 ```sh
+cd frontend
+npm ci
 npm run lint
 npm run build
+npm run test:unit
+cd ..
 python -m compileall -q backend
 python -m pytest backend
 ```
 
-GitHub Actions runs frontend lint/build and backend syntax/tests on pushes and pull requests. The local browser smoke test is opt-in and requires Playwright plus a running API; set `RUN_BROWSER_TESTS=1` to run it.
+GitHub Actions runs frontend lint/build/unit tests and backend syntax/tests on pushes and pull requests. The local browser smoke test is opt-in and requires Playwright plus a running API; set `RUN_BROWSER_TESTS=1` to run it.

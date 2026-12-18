@@ -23,21 +23,32 @@ import {
   setUserCachedData,
 } from '../services/api';
 import { getSearchDatasetKey } from '../utils/searchCache.js';
+import { getStudyResource } from '../utils/learningResources.js';
 
 const learningCacheKey = (jobId) => `learning:${jobId}`;
 
-const mapLearningData = (gapData, learnData) => ({
-  presentSkills: gapData.current_skills || [],
-  missingSkills: gapData.missing_skills || [],
-  completionPct: gapData.completion_percentage ?? null,
-  plan: (learnData.recommendations || []).map((rec) => ({
-    skill: rec.skill,
-    priority: rec.level || '',
-    resource: rec.topic || '',
-    steps: [rec.next_step].filter(Boolean),
-    links: Array.isArray(rec.resources) ? rec.resources : [],
-  })),
-});
+const mapLearningData = (gapData, learnData) => {
+  const missingSkills = gapData.missing_skills || learnData.missing_skills || [];
+  const recommendationMap = new Map(
+    (learnData.recommendations || []).map((rec) => [String(rec.skill || '').trim().toLowerCase(), rec]),
+  );
+
+  return {
+    presentSkills: gapData.current_skills || [],
+    missingSkills,
+    completionPct: gapData.completion_percentage ?? null,
+    plan: missingSkills.map((skill) => {
+      const rec = recommendationMap.get(String(skill).trim().toLowerCase());
+      return {
+        skill,
+        priority: rec?.level || '',
+        resource: rec?.topic || '',
+        steps: rec?.next_step ? [rec.next_step] : [`Build practical ${skill} skills through guided concepts and exercises.`],
+        links: Array.isArray(rec?.resources) ? rec.resources : [],
+      };
+    }),
+  };
+};
 
 const EMPTY_LEARNING = {
   presentSkills: [],
@@ -58,6 +69,7 @@ export default function Learning() {
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
   const [showAllPresentSkills, setShowAllPresentSkills] = useState(false);
   const [showAllMissingSkills, setShowAllMissingSkills] = useState(false);
+  const [expandedStudySkill, setExpandedStudySkill] = useState('');
   const rolePickerRef = useRef(null);
   const hasManuallySelectedTargetJob = useRef(false);
   const [initialLearning] = useState(() =>
@@ -215,14 +227,14 @@ export default function Learning() {
   };
 
   return (
-    <div style={{ maxWidth: '940px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px', marginBottom: '22px' }}>
+    <div className="learning-page">
+      <div className="learning-page-header">
         <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '26px', fontWeight: '700', color: '#f8fafc', marginBottom: '6px' }}>
+          <h1>
             <BrandIcon Icon={Target} colors={['#22d3ee', '#14b8a6']} size={25} />
             Skill Gaps & Learning Plan
           </h1>
-          <p style={{ color: '#b0bdcf', fontSize: '16px' }}>
+          <p>
             {loading
               ? 'Analyzing skill gaps for selected target job...'
               : 'Compare your current skills against target job requirements and follow practical learning steps.'}
@@ -480,26 +492,56 @@ export default function Learning() {
                 ))}
               </ol>
 
-              {item.links && item.links.length > 0 && (
-                <div style={{ marginTop: '10px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {item.links.map((res, idx) => {
-                    const url = typeof res === 'string' ? res : res.url || res.link;
-                    const label = typeof res === 'string' ? `Resource ${idx + 1}` : res.title || res.name || `Resource ${idx + 1}`;
-                    return url ? (
-                      <a
-                        key={idx}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="ai-btn-secondary"
-                        style={{ textDecoration: 'none', fontSize: '14px', padding: '5px 10px' }}
+              <div className="learning-study-resource">
+                {(() => {
+                  const resource = getStudyResource(item.skill, item.links);
+                  const isExpanded = expandedStudySkill === item.skill;
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        className="learning-study-link"
+                        title={resource.description}
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedStudySkill(isExpanded ? '' : item.skill)}
                       >
-                        {label} <ExternalLink size={12} color="#06b6d4" />
-                      </a>
-                    ) : null;
-                  })}
-                </div>
-              )}
+                        {isExpanded ? `Hide ${item.skill} Study Plan` : `Study ${item.skill} Step-by-Step`}
+                        <ExternalLink size={14} aria-hidden="true" />
+                      </button>
+                      {isExpanded && (
+                        <div className="learning-study-panel">
+                          <h3>What to Learn</h3>
+                          <ul>
+                            {resource.topics.map((topic) => (
+                              <li key={topic}>{topic}</li>
+                            ))}
+                          </ul>
+                          <div className="learning-practice-task">
+                            <h3>Hands-On Practice</h3>
+                            <p>{resource.practice}</p>
+                          </div>
+                          <div className="learning-study-actions">
+                            <a
+                              href={resource.videoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Watch Video Tutorial <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                            <a
+                              href={resource.readingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Read the Official Guide <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
             </div>
           ))
         )}

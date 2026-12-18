@@ -101,6 +101,7 @@ export default function Login({ onLogin, authError = '' }) {
 
   return (
     <div
+      className="login-page"
       style={{
         position: 'relative',
         minHeight: '100vh',

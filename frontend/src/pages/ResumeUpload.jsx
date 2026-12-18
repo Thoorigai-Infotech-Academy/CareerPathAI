@@ -234,13 +234,15 @@ export default function ResumeUpload() {
 
   return (
     <div className="resume-upload-page">
-      <h1 className="resume-upload-title">
-        <BrandIcon Icon={FileUp} colors={['#10b981', '#34d399']} size={24} />
-        Upload Resume
-      </h1>
-      <p className="resume-upload-description">
-        Upload a PDF or DOCX resume to extract education, experience, projects, certifications, and skills.
-      </p>
+      <header className="resume-upload-header">
+        <h1 className="resume-upload-title">
+          <BrandIcon Icon={FileUp} colors={['#10b981', '#34d399']} size={24} />
+          Upload Resume
+        </h1>
+        <p className="resume-upload-description">
+          Upload a PDF or DOCX resume to extract education, experience, projects, certifications, and skills.
+        </p>
+      </header>
 
       {currentResume?.filename && (
         <div

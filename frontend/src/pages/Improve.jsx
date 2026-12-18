@@ -325,7 +325,7 @@ export default function Improve() {
 
   return (
     <section className="improve-page">
-      <header className="improve-header">
+      <header className="improve-header improve-page-header">
         <div className="improve-heading">
           <h1>Fix My Resume <BrandIcon Icon={Sparkles} colors={['#fbbf24', '#a855f7']} size={24} /></h1>
           <p>Review clearer wording and role-relevant keywords side-by-side using Gemini AI.</p>

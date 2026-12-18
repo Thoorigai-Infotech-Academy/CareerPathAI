@@ -445,19 +445,19 @@ const JobResultCard = memo(function JobResultCard({
       <div className="jobs-card-actions">
         <button
           type="button"
-          className="jobs-details-button"
+          className="jobs-details-button ai-btn-secondary"
           aria-expanded={expanded}
           onClick={toggleJobDetails}
         >{expanded ? 'Hide Details' : 'View Details'}</button>
         {job.applyUrl && (
-          <a href={job.applyUrl} target="_blank" rel="noreferrer" className="jobs-quick-apply">
+          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="jobs-quick-apply ai-btn-primary">
             Quick Apply <ExternalLink size={13} color="#3b82f6" />
           </a>
         )}
         <button
           type="button"
           onClick={saveJob}
-          className={`jobs-save-button${isSaved ? ' is-saved' : ''}`}
+          className={`jobs-save-button ai-btn-secondary${isSaved ? ' is-saved' : ''}`}
         >
           {isSaved ? <><CheckCircle2 size={14} color="#10b981" /> Saved</> : <><BookmarkPlus size={14} color="#f59e0b" /> Save Job</>}
         </button>
