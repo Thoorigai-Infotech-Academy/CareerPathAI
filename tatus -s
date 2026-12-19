@@ -1,0 +1,15 @@
+* [33m51b2bc1[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m Add Resume ATS Score KPI, larger typography, 4-tier score filter, and application delete
+* [33mf38e939[m final commit
+* [33mbf89b68[m feat: add page caching and resilience updates
+* [33m4b88004[m[33m ([m[1;31morigin/testing[m[33m)[m improved Experience and ATS parser
+*   [33m73b1117[m[33m ([m[1;32mtesting[m[33m)[m New changes
+[32m|[m[33m\[m  
+[32m|[m * [33m313353d[m feat: add authenticated user skills endpoint and ATS score card on resume analysis final commit
+* [33m|[m [33m0cb9de2[m Revise README for Vite startup instructions
+[33m|[m[33m/[m  
+* [33mcf09d5d[m final frontend ,cache working,resume name update
+* [33m0767ba2[m overall complete
+* [33m8032733[m[33m ([m[1;31morigin/frontend[m[33m, [m[1;31morigin/HEAD[m[33m)[m Fix live frontend integration and auth restoration
+* [33md0b40eb[m Prepare CareerPath AI for production
+* [33ma7ca3ad[m[33m ([m[1;31morigin/jophine-backend[m[33m)[m Add CareerPath AI backend
+* [33m2578cca[m Complete Member 1 React frontend
